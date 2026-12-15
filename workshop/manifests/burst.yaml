@@ -1,0 +1,32 @@
+# 하이브리드(온프레미스) 노드를 우선 사용하고, 부족하면 클라우드 노드로 스케줄
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: burst
+  namespace: demo
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: burst
+  template:
+    metadata:
+      labels:
+        app: burst
+    spec:
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: eks.amazonaws.com/compute-type
+                    operator: In
+                    values: ["hybrid"]
+      containers:
+        - name: web
+          image: public.ecr.aws/nginx/nginx:stable
+          resources:
+            requests:
+              cpu: 500m # 하이브리드 노드 용량을 빨리 소진시켜 클라우드로 넘치게 함
+              memory: 64Mi

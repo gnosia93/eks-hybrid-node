@@ -1,0 +1,7 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.pem
+terraform.tfvars
+workshop/.env
+workshop/out/

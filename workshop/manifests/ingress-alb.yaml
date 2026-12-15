@@ -1,0 +1,23 @@
+# AWS 리전의 ALB 가 온프레미스 하이브리드 노드의 Pod IP 를 직접 타깃으로 등록
+# (Remote Pod Network 가 라우팅 가능해야 함 - Lab 04 의 라우트 설정이 전제)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: onprem-web
+  namespace: demo
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: onprem-web
+                port:
+                  number: 80

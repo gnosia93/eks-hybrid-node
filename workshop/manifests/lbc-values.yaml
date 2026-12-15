@@ -1,0 +1,13 @@
+# AWS Load Balancer Controller - 클라우드 노드에서만 실행 (웹훅 포함)
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: eks.amazonaws.com/compute-type
+              operator: NotIn
+              values: ["hybrid"]

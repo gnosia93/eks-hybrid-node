@@ -1,0 +1,44 @@
+# Cilium Helm values for EKS Hybrid Nodes
+# 참고: https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html
+#
+# - Cilium 은 하이브리드 노드에만 배포 (클라우드 노드는 VPC CNI 사용)
+# - IPAM: cluster-pool -> clusterPoolIPv4PodCIDRList 는 반드시 RemotePodNetwork 와 일치
+# - kube-proxy 는 EKS 애드온을 그대로 사용 (kubeProxyReplacement: false)
+
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: eks.amazonaws.com/compute-type
+              operator: In
+              values:
+                - hybrid
+
+ipam:
+  mode: cluster-pool
+  operator:
+    clusterPoolIPv4MaskSize: 25 # 노드당 /25 (최대 약 128 Pod IP)
+    clusterPoolIPv4PodCIDRList:
+      - 10.85.0.0/16 # = remote_pod_cidr
+
+operator:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: eks.amazonaws.com/compute-type
+                operator: In
+                values:
+                  - hybrid
+  unmanagedPodWatcher:
+    restart: false
+
+loadBalancer:
+  serviceTopology: true
+
+envoy:
+  enabled: false
+
+kubeProxyReplacement: "false"
