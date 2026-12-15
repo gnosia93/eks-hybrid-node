@@ -2,20 +2,7 @@
 
 온프레미스·엣지 서버를 **AWS 관리형 EKS 컨트롤 플레인**에 워커 노드로 붙이는 **EKS Hybrid Nodes**의 아키텍처 설명자료와 실습 워크샵입니다.
 
-```mermaid
-flowchart LR
-    subgraph AWS["AWS 리전"]
-        CP["EKS 컨트롤 플레인<br/>(AWS 관리)"]
-        CN["클라우드 노드 (선택)"]
-    end
-    subgraph DC["온프레미스 / 엣지"]
-        H1["Hybrid Node"]
-        H2["Hybrid Node"]
-        H3["Hybrid Node (GPU)"]
-    end
-    CP <== "VPN / Direct Connect<br/>(Transit Gateway)" ==> DC
-    CP --- CN
-```
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/hybrid-arch.jpg)
 
 ## 📚 설명자료 (`docs/`)
 
