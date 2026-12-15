@@ -13,7 +13,7 @@ variable "cluster_name" {
 variable "cluster_version" {
   description = "EKS Kubernetes 버전 (Hybrid Nodes 는 1.31 이상 필요). 현재 지원 버전을 확인하세요."
   type        = string
-  default     = "1.33"
+  default     = "1.35"
 }
 
 # ---------------------------------------------------------------------------
@@ -21,7 +21,7 @@ variable "cluster_version" {
 #   EKS VPC              : 10.0.0.0/16
 #   Remote Node Network  : 10.80.0.0/16  (가상 온프레미스 VPC = 하이브리드 노드 IP)
 #   Remote Pod Network   : 10.85.0.0/16  (Cilium 이 하이브리드 노드 Pod 에 할당)
-#   Service CIDR         : 172.20.0.0/16 (EKS 기본값)
+#   Service CIDR         : 172.16.0.0/16 (명시 지정 - EKS 기본값은 버전/시점에 따라 다를 수 있음)
 # ---------------------------------------------------------------------------
 variable "eks_vpc_cidr" {
   type    = string
@@ -38,6 +38,12 @@ variable "remote_pod_cidr" {
   description = "하이브리드 노드 Pod CIDR"
   type        = string
   default     = "10.85.0.0/16"
+}
+
+variable "service_cidr" {
+  description = "Kubernetes Service CIDR (VPC/Remote CIDR 과 겹치면 안 됨)"
+  type        = string
+  default     = "172.16.0.0/16"
 }
 
 variable "cluster_endpoint_public_access_cidrs" {

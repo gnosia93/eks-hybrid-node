@@ -19,13 +19,13 @@ flowchart LR
     subgraph ONP["가상 온프레미스 VPC 10.80.0.0/16"]
         N1["onprem-node-1<br/>Ubuntu 22.04"]
         N2["onprem-node-2<br/>Ubuntu 22.04"]
-        NAT["NAT GW"]
         EICE["EC2 Instance Connect<br/>Endpoint"]
     end
     U -->|kubectl| CP
     U -->|SSH tunnel| EICE --> N1 & N2
     EKSVPC --- TGW --- ONP
-    N1 & N2 --> NAT -->|"443: EKS API, SSM, ECR"| CP
+    NAT["NAT GW (EKS VPC)"]
+    ONP -->|"0.0.0.0/0 via TGW<br/>(중앙 집중 egress)"| NAT -->|"443: EKS API, SSM, ECR"| CP
 ```
 
 | 항목 | 값 |
@@ -37,6 +37,46 @@ flowchart LR
 | 하이브리드 노드 | Ubuntu 22.04, t3.large × 2, IAM 프로파일 없음 / 퍼블릭 IP 없음 |
 | 자격증명 | SSM 하이브리드 활성화 |
 | CNI | Cilium (하이브리드), VPC CNI (클라우드) |
+
+## ⚠️ 이 워크샵에서 테스트할 수 없는 부분
+
+실제 온프레미스 장비와 WAN 회선이 없기 때문에 아래 항목은 **구조만 같고 동작은 검증되지 않습니다**:
+
+- **Site-to-Site VPN / Direct Connect 첨부** → TGW **VPC 첨부**로 대체
+- **BGP 경로 광고** (온프레미스 라우터, Cilium BGP Control Plane) → **정적 라우트**로 대체 (`add-pod-routes.sh`)
+- **DX ↔ VPN 페일오버, ECMP**
+- **실제 WAN 특성**: 지연, 대역폭 제한, IPsec MTU(≈1400)
+- **Private 엔드포인트 + 사내 DNS 포워딩**, 사내 방화벽/프록시/SSL Inspection
+- **온프레미스 LB** (Cilium LB IPAM L2, MetalLB), **IAM Roles Anywhere**
+
+항목별 이유와 실환경 검증 방법: [docs/08 8.9](../docs/08-transit-gateway.md#89-워크샵에서-테스트할-수-없는-부분), 연결 방식 비교: [docs/09](../docs/09-connectivity-vpn-vs-dx.md)
+
+## ✅ 테스트 결과 (2026-12-15, ap-northeast-2)
+
+Lab 00~08 전체를 실제 AWS 계정에서 처음부터 끝까지 실행해 검증했습니다.
+
+| 구성요소 | 버전 |
+|---|---|
+| EKS | 1.35 (kubelet v1.35.11-eks) |
+| 하이브리드 노드 OS | Ubuntu 22.04.5 (커널 6.8), containerd 2.2.1 |
+| nodeadm | latest (2026-12-15 시점) |
+| Cilium | AWS 빌드 차트 1.18.5-0 |
+| AWS Load Balancer Controller | v3.8.0 |
+
+| 검증 항목 | 결과 |
+|---|---|
+| TGW 라우팅 (propagated/static), 중앙 집중 egress | ✅ |
+| SSM 하이브리드 활성화 → nodeadm 조인 | ✅ |
+| 컨트롤 플레인 → kubelet(10250) via TGW (logs/exec) | ✅ |
+| Cilium 설치 → 노드 Ready, 노드별 PodCIDR | ✅ |
+| 클라우드 ↔ 온프레미스 Pod 통신 (Service / Pod IP) | ✅ |
+| ALB → 온프레미스 Pod IP 타깃 (AZ=all) | ✅ |
+| Pod CIDR 라우트 누락 실험 | ✅ (Pod 경로 실패, kubelet 경로 유지) |
+| 회선 단절 실험 | ✅ (48초 후 NotReady, Pod 은 계속 응답, 복구 11초) |
+| drain → uninstall(SSM 등록 해제) → 재조인 | ✅ |
+| 리소스 정리 | ✅ |
+
+테스트 중 발견해 수정한 사항: Hybrid Role 에 `eks:ListAccessEntries` 추가(최신 nodeadm 사전 검증), Service CIDR 명시(172.16.0.0/16), AWS 빌드 Cilium 차트로 변경, NAT 를 EKS VPC 하나로 통합(EIP 한도 대응), zsh 호환 명령(단어 분리·배열 인덱스), `crictl` → `ctr`, busybox TLS 한계 → `nc` 사용.
 
 ## 랩 구성 (약 2.5 ~ 3시간)
 
@@ -54,7 +94,7 @@ flowchart LR
 
 ## 예상 비용
 
-시간당 대략 **USD 0.6 ~ 0.9** (EKS 클러스터, TGW 첨부 2개, NAT GW 2개, EC2 4대, 하이브리드 노드 vCPU 요금, ALB 포함 / 리전·시점에 따라 다름).
+시간당 대략 **USD 0.5 ~ 0.8** (EKS 클러스터, TGW 첨부 2개, NAT GW 1개, EC2 4대, 하이브리드 노드 vCPU 요금, ALB 포함 / 리전·시점에 따라 다름).
 **실습이 끝나면 반드시 [Lab 08](labs/08-cleanup.md) 로 정리**하세요.
 
 ## 디렉터리

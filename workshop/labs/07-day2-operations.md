@@ -20,7 +20,7 @@ aws ssm describe-instance-information --filters Key=ResourceType,Values=ManagedI
 ```bash
 sudo nodeadm debug -c file://nodeConfig.yaml
 sudo journalctl -u kubelet --since "5 min ago" --no-pager | tail -30
-sudo crictl ps                      # 컨테이너 런타임 관점의 실행 중 컨테이너
+sudo ctr -n k8s.io containers ls     # 컨테이너 런타임 관점 (nodeadm 은 crictl 을 설치하지 않음, ctr 사용)
 sudo systemctl cat kubelet          # nodeadm 이 구성한 kubelet 유닛/플래그 확인
 ```
 
@@ -64,13 +64,13 @@ kubectl -n demo get pods -o wide
 ```
 | 시점 | 관찰 |
 |---|---|
-| ~40초 이후 | 노드 `NotReady` (Unknown) |
-| 즉시~ | 노드의 Pod 은 **계속 실행 중** (`sudo crictl ps` 로 노드에서 확인) |
+| ~40~50초 이후 | 노드 `NotReady` (워크샵 실측: 48초) |
+| 즉시~ | 노드의 Pod 은 **계속 실행 중** (`sudo ctr -n k8s.io containers ls` 로 노드에서 확인) |
 | 5분 이후 | `node.kubernetes.io/unreachable` toleration 만료 → Pod 이 다른 노드로 재스케줄 시도 |
 
 노드에서 로컬 서비스가 계속 동작하는지 확인 (단절 **전에** `kubectl -n demo get pods -o wide` 로 이 노드의 onprem-web Pod IP 를 메모해 두세요):
 ```bash
-sudo crictl ps --name web
+sudo ctr -n k8s.io containers ls | grep nginx
 curl -s http://<메모한 onprem-web Pod IP>     # 컨트롤 플레인과 단절돼도 응답
 ```
 
@@ -79,7 +79,7 @@ curl -s http://<메모한 onprem-web Pod IP>     # 컨트롤 플레인과 단절
 sudo iptables -D OUTPUT -p tcp --dport 443 -j DROP
 sudo iptables -D OUTPUT -d 10.0.0.0/16 -j DROP
 ```
-노드가 다시 `Ready` 로 돌아오고, 자격증명·상태가 자동 재동기화됩니다.
+노드가 다시 `Ready` 로 돌아오고(워크샵 실측: 복구 후 약 11초), 자격증명·상태가 자동 재동기화됩니다. 5분 이내에 복구했다면 Pod 축출도 일어나지 않습니다.
 
 > 💡 **설계 시사점**: 단절이 잦은 엣지라면 중요 워크로드에 `tolerationSeconds` 를 늘려 불필요한 축출을 막고, 회선을 이중화하세요. ([docs/06 6.4](../../docs/06-operations.md#64-네트워크-단절-시-동작))
 

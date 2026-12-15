@@ -20,13 +20,11 @@ cat workshop/manifests/cilium-values.yaml
 ## 2. Cilium 설치
 
 ```bash
-helm repo add cilium https://helm.cilium.io/
-helm repo update
+# AWS 가 빌드·지원하는 Cilium 차트 (ECR Public). 지원 버전: v1.17.x, v1.18.x
+# 최신 패치 버전은 AWS 문서 "Configure CNI for hybrid nodes" 확인
+export CILIUM_VERSION=1.18.5-0
 
-# AWS 문서에서 하이브리드 노드 지원 Cilium 버전을 확인하세요
-export CILIUM_VERSION=1.17.6
-
-helm install cilium cilium/cilium \
+helm install cilium oci://public.ecr.aws/eks/cilium/cilium \
   --version $CILIUM_VERSION \
   --namespace kube-system \
   --values workshop/manifests/cilium-values.yaml
@@ -80,7 +78,7 @@ added   10.85.0.128/25 -> i-0bbb... (mi-0f9e.../10.80.1.20) in rtb-...
 
 ### (참고) 실환경: Cilium BGP 로 PodCIDR 광고
 ```bash
-helm upgrade cilium cilium/cilium -n kube-system --reuse-values --set bgpControlPlane.enabled=true
+helm upgrade cilium oci://public.ecr.aws/eks/cilium/cilium --version $CILIUM_VERSION -n kube-system --reuse-values --set bgpControlPlane.enabled=true
 # 이후 CiliumBGPClusterConfig / PeerConfig / Advertisement 적용 (docs/03-networking.md 3.4 참고)
 ```
 
@@ -97,8 +95,9 @@ kubectl get pod hyb-test -o wide          # IP 가 10.85.x.x
 kubectl exec hyb-test -- nslookup kubernetes.default.svc.cluster.local
 
 # 하이브리드 Pod → API 서버
-kubectl exec hyb-test -- wget -qO- --no-check-certificate https://kubernetes.default.svc/version
-# 403/401 응답이라도 '연결'은 성공 (인증 없이 호출했기 때문)
+kubectl exec hyb-test -- nc -zv -w 3 kubernetes.default.svc 443
+# kubernetes.default.svc (172.16.0.1:443) open  -> 연결 성공
+# (참고: busybox wget 은 TLS 구현 한계로 API 서버와 TLS 핸드셰이크가 실패할 수 있음 - 네트워크 문제 아님)
 
 # 컨트롤 플레인 → 하이브리드 Pod (logs/exec)
 kubectl exec hyb-test -- hostname

@@ -74,7 +74,7 @@ StatefulSet 은 노드 장애 시 다른 노드로 이동할 수 있도록 **네
 | 증상 | 확인 사항 |
 |---|---|
 | `nodeadm init` 실패: 자격증명 | SSM 활성화 만료/등록 수 초과, Role 신뢰 정책, 시계 동기화(NTP) |
-| `AccessDenied: eks:DescribeCluster` | Hybrid Role 권한, 리소스 ARN, 리전 |
+| `AccessDenied: eks:DescribeCluster` / `eks:ListAccessEntries` | Hybrid Role 권한(두 액션 모두 필요), 리소스 ARN, 리전. 정책 수정 직후엔 **IAM 전파에 ~1분** 걸릴 수 있음 |
 | 노드가 `kubectl get nodes` 에 안 보임 | Access Entry(HYBRID_LINUX) 누락, 노드 → API 443 경로, `journalctl -u kubelet` |
 | 노드 `NotReady` | **CNI 미설치**(정상 단계), Cilium Pod 상태, Pod CIDR 설정 불일치 |
 | `kubectl logs/exec` 타임아웃 | **컨트롤 플레인 → 노드 10250** 라우팅/방화벽, VPC 라우트 테이블에 Remote Node CIDR |

@@ -18,7 +18,7 @@ flowchart LR
 
 ```bash
 source workshop/scripts/env.sh
-LBC_VERSION=v2.13.0   # 최신 릴리스 확인 권장
+LBC_VERSION=v3.8.0    # 설치할 Helm 차트의 appVersion 과 맞출 것 (helm search repo eks/aws-load-balancer-controller)
 
 curl -fsSL -o /tmp/lbc-iam-policy.json \
   https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/${LBC_VERSION}/docs/install/iam_policy.json

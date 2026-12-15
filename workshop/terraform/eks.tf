@@ -8,6 +8,8 @@ module "eks" {
   cluster_name    = var.cluster_name
   cluster_version = var.cluster_version
 
+  cluster_service_ipv4_cidr = var.service_cidr
+
   # 하이브리드 노드는 퍼블릭 또는 프라이빗 엔드포인트 중 하나를 사용
   # 실습은 퍼블릭(온프레미스 VPC 의 NAT 를 통해 접근). 프라이빗 구성은 docs/03-networking.md 참고
   cluster_endpoint_public_access       = true

@@ -28,7 +28,9 @@ flowchart LR
 | 05 | [nodeadm 과 노드 수명주기](docs/05-nodeadm-lifecycle.md) | install/init/upgrade/uninstall/debug, NodeConfig, 업그레이드 전략 |
 | 06 | [운영](docs/06-operations.md) | 애드온 호환성, 관측성, 스토리지, 단절 시 동작, 트러블슈팅, Best Practices |
 | 07 | [**온프레미스 설치 체크리스트**](docs/07-onprem-checklist.md) | **네트워크·보안·서버** 단 고려사항/주의사항/체크리스트, Go-Live 테스트, 흔한 실수 TOP 10 |
-| 08 | [Transit Gateway](docs/08-transit-gateway.md) | TGW 개념(첨부/연관/전파), Hybrid Nodes 라우팅, TGW vs VGW vs Peering, 설계 패턴 |
+| 08 | [Transit Gateway](docs/08-transit-gateway.md) | TGW 개념(첨부/연관/전파), Hybrid Nodes 라우팅, TGW vs VGW vs Peering, 설계 패턴, **워크샵에서 테스트 불가한 부분** |
+| 09 | [VPN vs Direct Connect](docs/09-connectivity-vpn-vs-dx.md) | 두 방식 비교, Hybrid Nodes 관점 차이, **추천 연결 아키텍처 A~D**, 선택 가이드 |
+| 10 | [온프레미스 인터넷 직접 수신](docs/10-onprem-ingress.md) | AWS/ELB 미경유 인그레스, Cilium LB IPAM + BGP, DMZ 아키텍처, ELB 대체 체크리스트, 페일오버 패턴 |
 
 ## 🛠 워크샵 (`workshop/`)
 

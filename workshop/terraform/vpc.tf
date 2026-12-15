@@ -34,6 +34,9 @@ module "eks_vpc" {
 # ---------------------------------------------------------------------------
 # 2) 가상 온프레미스 VPC (데이터센터 역할)
 #    실제 환경에서는 사내 DC 네트워크 + 방화벽 + 라우터에 해당
+#
+#    인터넷 출구: 자체 NAT 없이 TGW -> EKS VPC NAT 로 나가는 "중앙 집중 egress"
+#    (EIP 1개만 사용, NAT 비용 절감. 실제 DC 는 보통 자체 인터넷 회선을 가짐)
 # ---------------------------------------------------------------------------
 module "onprem_vpc" {
   source  = "terraform-aws-modules/vpc/aws"
@@ -43,9 +46,7 @@ module "onprem_vpc" {
   cidr = var.remote_node_cidr
   azs  = [local.azs[0]]
 
-  private_subnets = [cidrsubnet(var.remote_node_cidr, 8, 1)]   # 10.80.1.0/24 (하이브리드 노드)
-  public_subnets  = [cidrsubnet(var.remote_node_cidr, 8, 101)] # 10.80.101.0/24 (NAT = DC 인터넷 출구)
+  private_subnets = [cidrsubnet(var.remote_node_cidr, 8, 1)] # 10.80.1.0/24 (하이브리드 노드)
 
-  enable_nat_gateway = true
-  single_nat_gateway = true
+  enable_nat_gateway = false
 }

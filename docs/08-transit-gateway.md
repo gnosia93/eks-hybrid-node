@@ -177,7 +177,8 @@ DX + VPN 백업 시 경로 우선순위: TGW 는 같은 프리픽스라면 일�
 | `aws_ec2_transit_gateway_vpc_attachment.onprem` | 가상 온프레미스 VPC | **VPN 첨부 / DX Gateway 첨부** |
 | `aws_ec2_transit_gateway_route.remote_pod` | 10.85.0.0/16 → onprem 첨부 (정적) | 온프레미스 라우터의 BGP 광고 |
 | EKS VPC 라우트 | 10.80/16, 10.85/16 → TGW | 동일 |
-| 온프레미스 VPC 라우트 | 10.0/16 → TGW, **10.85.x.0/25 → 각 노드** | 사내 라우터 정적 라우트 / BGP |
+| `aws_ec2_transit_gateway_route.default_egress` | 0.0.0.0/0 → EKS VPC 첨부 (중앙 집중 egress) | 온프레미스 자체 인터넷 회선, 또는 AWS 경유 중앙 egress 설계 |
+| 온프레미스 VPC 라우트 | **0.0.0.0/0 → TGW**, **10.85.x.0/25 → 각 노드** | 사내 라우터 정적 라우트 / BGP |
 
 소스: [`workshop/terraform/tgw.tf`](../workshop/terraform/tgw.tf)
 
@@ -196,10 +197,36 @@ aws ec2 describe-transit-gateway-attachments --query 'TransitGatewayAttachments[
 기대 결과 (예):
 ```
 |  CIDR           | Type        | Att              |
+|  0.0.0.0/0      | static      | vpc-(EKS)        |
 |  10.0.0.0/16    | propagated  | vpc-(EKS)        |
 |  10.80.0.0/16   | propagated  | vpc-(onprem)     |
 |  10.85.0.0/16   | static      | vpc-(onprem)     |
 ```
 
+## 8.9 워크샵에서 테스트할 수 없는 부분
+
+워크샵은 **실제 온프레미스 장비와 WAN 회선 없이** AWS 계정 하나로 진행하므로, 아래 항목은 구조만 같고 **동작은 검증되지 않습니다**. 실제 도입 시 PoC 단계에서 별도로 검증해야 합니다.
+
+| # | 항목 | 워크샵의 대체 방식 | 왜 테스트 불가한가 | 실환경에서 검증할 것 |
+|---|---|---|---|---|
+| 1 | **Site-to-Site VPN 첨부** | VPC 첨부 (onprem VPC ↔ TGW) | Customer Gateway(온프레미스 라우터/방화벽)가 없음 | 터널 2개 Up, IKE/IPsec 파라미터, 터널 하나 다운 시 무중단 |
+| 2 | **Direct Connect** (DXGW + Transit VIF) | VPC 첨부 | 물리 전용선·로케이션 필요 | VIF BGP 세션, MACsec, 회선/로케이션 장애 |
+| 3 | **BGP 경로 전파** (온프레미스 → TGW) | VPC CIDR 자동 전파 + Pod CIDR **정적 라우트** | BGP 를 말하는 온프레미스 라우터가 없음 | Node/Pod CIDR 광고, 프리픽스 필터, 최대 경로 수 |
+| 4 | **Cilium BGP Control Plane** (노드 ↔ ToR) | `add-pod-routes.sh` 로 VPC 라우트 테이블에 정적 라우트 | VPC 라우터는 BGP 피어링을 지원하지 않음 | 노드별 PodCIDR 광고, 노드 추가·삭제 시 경로 자동 반영 |
+| 5 | **DX 우선 / VPN 백업 페일오버, ECMP** | 없음 (단일 경로) | 회선이 하나뿐 | 경로 우선순위, 페일오버 시간, 그동안 노드 상태 변화 |
+| 6 | **실제 WAN 특성** | 리전 내부 TGW (지연 < 1ms, MTU 8500) | WAN 지연·대역폭 제한이 없음 | RTT ≤ 200ms, 대역폭 ≥ 100Mbps, **IPsec MTU(≈1400) + VXLAN 오버헤드**, PMTUD |
+| 7 | **Private 엔드포인트 + Route 53 Resolver 포워딩** | Public 엔드포인트 + NAT | 사내 DNS 서버가 없음 | 사내 DNS 조건부 포워딩, 노드 → 클러스터 ENI 443 |
+| 8 | **사내 방화벽 / 프록시 / SSL Inspection** | 보안그룹 | NGFW·프록시 장비 없음 | 포트 매트릭스, NO_PROXY, TLS 복호화 예외, 세션 타임아웃 |
+| 9 | **온프레미스 LB (Cilium LB IPAM L2/BGP, MetalLB)** | ALB (IP 타깃) | VPC 는 L2(ARP) 기반 VIP 광고를 지원하지 않음 | VIP 광고, 페일오버 |
+| 10 | **IAM Roles Anywhere** | SSM 하이브리드 활성화 | 사내 PKI 미구성 (AWS Private CA 로 구성 가능하나 범위 밖) | 인증서 발급·갱신·폐기(CRL) |
+
+> 💡 **반대로 EC2 라서 필요한 설정**(실제 서버에서는 불필요): `source_dest_check = false`(Pod IP 수신용), Ubuntu snap SSM Agent 제거, EC2 Instance Connect Endpoint(SSH).
+
+### 실환경 검증을 위한 단계적 접근
+1. **PoC-1 (워크샵)**: 클러스터·IAM·nodeadm·CNI·라우팅 개념 검증 ← 이 저장소
+2. **PoC-2 (VPN)**: 실제 사내 서버 1~2대 + Site-to-Site VPN + 정적/BGP 라우팅 → 항목 1, 3, 6, 7, 8 검증
+3. **PoC-3 (BGP·LB)**: Cilium BGP 로 ToR 피어링, 온프레미스 LB → 항목 4, 9 검증
+4. **Pilot (DX)**: DX + VPN 백업, 페일오버 Game Day → 항목 2, 5 검증
+
 ---
-이전: [07. 온프레미스 설치 체크리스트](07-onprem-checklist.md) · 실습: [워크샵 시작하기](../workshop/README.md)
+이전: [07. 온프레미스 설치 체크리스트](07-onprem-checklist.md) · 다음: [09. VPN vs Direct Connect](09-connectivity-vpn-vs-dx.md)

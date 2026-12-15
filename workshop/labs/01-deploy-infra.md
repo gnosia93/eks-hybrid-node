@@ -9,7 +9,7 @@
 
 | 파일 | 내용 | 핵심 포인트 |
 |---|---|---|
-| `vpc.tf` | EKS VPC(10.0.0.0/16), 가상 온프레미스 VPC(10.80.0.0/16) | 온프레미스 VPC 의 NAT = DC 인터넷 출구 |
+| `vpc.tf` | EKS VPC(10.0.0.0/16), 가상 온프레미스 VPC(10.80.0.0/16) | 온프레미스 VPC 는 자체 NAT 없이 **TGW → EKS VPC NAT** 로 인터넷 출구 (중앙 집중 egress, EIP 1개) |
 | `tgw.tf` | TGW, 두 VPC 첨부, 라우트 | **Pod CIDR 정적 라우트**는 자동 전파되지 않으므로 직접 추가 |
 | `eks.tf` | EKS 클러스터, 클라우드 노드 그룹, 애드온, Access Entry | `cluster_remote_network_config`, `HYBRID_LINUX` |
 | `iam.tf` | Hybrid Nodes IAM Role | 신뢰 주체 `ssm.amazonaws.com` |
@@ -32,8 +32,10 @@ cd ../..
 ```
 
 > 💡 퍼블릭 엔드포인트를 내 IP 로 제한하려면:
-> `terraform apply -var 'cluster_endpoint_public_access_cidrs=["<내IP>/32","<온프레미스 NAT EIP>/32"]'`
-> (온프레미스 NAT EIP 는 첫 apply 후에 알 수 있으므로 실습에서는 기본값 사용)
+> `terraform apply -var 'cluster_endpoint_public_access_cidrs=["<내IP>/32","<EKS VPC NAT EIP>/32"]'`
+> (클라우드 노드와 하이브리드 노드 모두 EKS VPC NAT 로 나가므로, NAT EIP 는 첫 apply 후에 알 수 있어 실습에서는 기본값 사용)
+>
+> ⚠️ 리전당 Elastic IP 한도(기본 5개)가 차 있으면 NAT 생성이 `AddressLimitExceeded` 로 실패합니다. 사용 중인 EIP 를 확인하세요: `aws ec2 describe-addresses --query 'length(Addresses)'`
 
 ## 3. 환경 변수 및 kubectl 설정
 
@@ -73,8 +75,20 @@ aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $TGW_RT \
   --filters Name=state,Values=active \
   --query 'Routes[].{CIDR:DestinationCidrBlock,Type:Type,To:TransitGatewayAttachments[0].ResourceId}' --output table
 ```
+워크샵 실측 결과:
+```
++--------------+-------------------------+--------------+
+|     CIDR     |           To            |    Type      |
++--------------+-------------------------+--------------+
+|  0.0.0.0/0   |  vpc-(EKS VPC)          |  static      |
+|  10.0.0.0/16 |  vpc-(EKS VPC)          |  propagated  |
+|  10.80.0.0/16|  vpc-(온프레미스 VPC)    |  propagated  |
+|  10.85.0.0/16|  vpc-(온프레미스 VPC)    |  static      |
++--------------+-------------------------+--------------+
+```
 - `10.0.0.0/16`, `10.80.0.0/16` : **propagated** (VPC 첨부가 자동 전파)
 - `10.85.0.0/16` : **static** (Pod CIDR 은 직접 추가)
+- `0.0.0.0/0` : **static** (온프레미스의 인터넷 트래픽을 EKS VPC NAT 로 – 중앙 집중 egress)
 
 EKS VPC 라우트 테이블:
 ```bash

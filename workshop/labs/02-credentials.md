@@ -30,7 +30,8 @@ aws iam get-role-policy --role-name $HYBRID_ROLE_NAME --policy-name eks-hybrid-n
 | AmazonSSMManagedInstanceCore | SSM Agent |
 | AmazonEC2ContainerRegistryPullOnly | ECR 이미지 Pull |
 | eks:DescribeCluster | nodeadm 이 클러스터 엔드포인트/CA 조회 |
-| ssm:DeregisterManagedInstance | `nodeadm uninstall` 시 등록 해제 |
+| eks:ListAccessEntries | nodeadm init 사전 검증 (Access Entry 존재 확인) – **없으면 init 실패** |
+| ssm:DeregisterManagedInstance | `nodeadm uninstall` 시 등록 해제 (활성화 태그 `EKSClusterARN` 으로 범위 한정) |
 
 ## 2. Access Entry 확인
 

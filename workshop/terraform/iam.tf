@@ -45,16 +45,29 @@ resource "aws_iam_role_policy" "hybrid_eks" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid      = "EKSDescribeCluster"
+        # DescribeCluster: 엔드포인트/CA/Service CIDR 조회
+        # ListAccessEntries: nodeadm init 의 사전 검증(cluster-access-validation)
+        #   - 없으면 init 이 403 으로 실패 (또는 --skip cluster-access-validation 필요)
+        Sid      = "EKSClusterAccess"
         Effect   = "Allow"
-        Action   = ["eks:DescribeCluster"]
+        Action   = ["eks:DescribeCluster", "eks:ListAccessEntries"]
         Resource = module.eks.cluster_arn
       },
       {
+        Sid      = "SSMDescribe"
+        Effect   = "Allow"
+        Action   = ["ssm:DescribeInstanceInformation"]
+        Resource = "*"
+      },
+      {
+        # nodeadm uninstall 시 등록 해제 - 이 클러스터용 활성화로 등록된 인스턴스만
         Sid      = "SSMDeregister"
         Effect   = "Allow"
-        Action   = ["ssm:DeregisterManagedInstance", "ssm:DescribeInstanceInformation"]
-        Resource = "*"
+        Action   = ["ssm:DeregisterManagedInstance"]
+        Resource = "arn:${data.aws_partition.current.partition}:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:managed-instance/*"
+        Condition = {
+          StringEquals = { "ssm:resourceTag/EKSClusterARN" = module.eks.cluster_arn }
+        }
       },
       {
         Sid      = "PodIdentity"

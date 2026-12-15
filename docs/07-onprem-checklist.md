@@ -131,7 +131,7 @@ ping -M do -s 1372 <클러스터 ENI IP>   # 1372 + 28 = 1400
 [Service]
 Environment="HTTP_PROXY=http://proxy.example.com:3128"
 Environment="HTTPS_PROXY=http://proxy.example.com:3128"
-Environment="NO_PROXY=localhost,127.0.0.1,10.0.0.0/16,10.80.0.0/16,10.85.0.0/16,172.20.0.0/16,.svc,.cluster.local"
+Environment="NO_PROXY=localhost,127.0.0.1,10.0.0.0/16,10.80.0.0/16,10.85.0.0/16,172.16.0.0/16,.svc,.cluster.local"
 ```
 
 ---
@@ -143,7 +143,7 @@ Environment="NO_PROXY=localhost,127.0.0.1,10.0.0.0/16,10.80.0.0/16,10.85.0.0/16,
 | # | 항목 | 구분 |
 |---|---|---|
 | 2-1-1 | 자격증명 방식 결정: **SSM**(PKI 없음, 빠름) vs **IAM Roles Anywhere**(사내 PKI 활용) | 필수 |
-| 2-1-2 | Hybrid Nodes Role **클러스터별 분리**, 최소 권한 (`eks:DescribeCluster` 리소스 한정) | 필수 |
+| 2-1-2 | Hybrid Nodes Role **클러스터별 분리**, 최소 권한 (`eks:DescribeCluster`, `eks:ListAccessEntries` 를 해당 클러스터 ARN 으로 한정) | 필수 |
 | 2-1-3 | Role 신뢰 정책에 `aws:SourceAccount` / `aws:SourceArn` 조건 (Confused Deputy 방지) | 필수 |
 | 2-1-4 | Roles Anywhere: `sts:RoleSessionName = 인증서 CN` 조건 → 노드 이름 사칭 방지 | 필수 |
 | 2-1-5 | SSM Activation Code: **짧은 만료, 등록 수 제한, 사용 후 삭제**, 평문 저장 금지(Vault/Secrets Manager) | 필수 |

@@ -67,9 +67,10 @@ flowchart TB
 | 권한 | 용도 |
 |---|---|
 | `eks:DescribeCluster` (해당 클러스터 ARN 한정) | nodeadm 이 엔드포인트/CA/Service CIDR 조회 |
+| `eks:ListAccessEntries` (해당 클러스터 ARN 한정) | `nodeadm init` 사전 검증(cluster-access-validation). **없으면 init 이 403 으로 실패** (또는 `--skip cluster-access-validation`) |
 | `AmazonEC2ContainerRegistryPullOnly` | ECR 이미지 Pull |
 | `AmazonSSMManagedInstanceCore` (SSM 방식) | SSM Agent 동작 |
-| `ssm:DeregisterManagedInstance`, `ssm:DescribeInstanceInformation` (SSM 방식) | `nodeadm uninstall` 시 등록 해제 |
+| `ssm:DescribeInstanceInformation` + `ssm:DeregisterManagedInstance` (SSM 방식, Deregister 는 `ssm:resourceTag/EKSClusterARN` 조건으로 한정 권장) | `nodeadm uninstall` 시 등록 해제 |
 | `eks-auth:AssumeRoleForPodIdentity` (선택) | Pod Identity 사용 시 |
 
 > ⚠️ 이 Role 에 애플리케이션 권한(S3, DynamoDB 등)을 주지 마세요. 노드 자격증명은 호스트 파일시스템에 저장되므로, `hostPath`/특권 Pod 이 탈취하면 Role 권한이 그대로 노출됩니다. 노드 권한은 **노드 동작에 필요한 것만** 주고, 애플리케이션 권한은 **EKS Pod Identity 또는 IRSA** 로 분리합니다.

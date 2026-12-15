@@ -69,7 +69,7 @@ flowchart LR
 | **자격증명 공급자** | **SSM 하이브리드 활성화** 또는 **IAM Roles Anywhere** (X.509 인증서) |
 | **Access Entry (HYBRID_LINUX)** | 위 IAM Role 을 클러스터에 노드로 인가 |
 | **nodeadm** | 온프레미스 서버에 kubelet/containerd 등을 설치하고 클러스터 조인하는 CLI |
-| **CNI (Cilium 또는 Calico)** | 하이브리드 노드 Pod 네트워킹 (VPC CNI 는 하이브리드 노드 미지원) |
+| **CNI (Cilium 권장)** | 하이브리드 노드 Pod 네트워킹 (VPC CNI 는 하이브리드 노드 미지원) |
 
 ## 1.6 과금 모델 (개요)
 
@@ -87,7 +87,7 @@ flowchart LR
 | OS | Amazon Linux 2023(온프레미스 VM), Ubuntu 20.04/22.04/24.04, RHEL 8/9, Bottlerocket(VMware 환경) 등 |
 | 아키텍처 | x86_64, ARM64 |
 | 자격증명 | AWS SSM 하이브리드 활성화, AWS IAM Roles Anywhere |
-| CNI | Cilium(권장), Calico |
+| CNI | **Cilium (AWS 지원, AWS 빌드 차트 v1.17.x/v1.18.x)**. Calico 는 사용 가능하나 AWS 지원 대상 아님 (예제는 aws-samples/eks-hybrid-examples) |
 | 클러스터 인증 모드 | `API` 또는 `API_AND_CONFIG_MAP` (Access Entry 필수) |
 | 클러스터 엔드포인트 | Public 또는 Private |
 | 미지원/제약 | VPC CNI, EBS CSI 등 EC2 전용 기능, Security Groups for Pods, Windows 노드, 프로덕션에서 클라우드(EC2 등) 인프라를 하이브리드 노드로 사용 |

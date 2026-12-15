@@ -9,7 +9,7 @@ Hybrid Nodes 도입에서 **가장 많은 시간이 드는 부분이 네트워�
 | **VPC CIDR** | EKS 클러스터 VPC | - |
 | **Remote Node Network** | 하이브리드 노드 서버 IP 대역 | RFC1918 또는 CGNAT(100.64.0.0/10), IPv4 |
 | **Remote Pod Network** | 하이브리드 노드 Pod IP 대역 (CNI 가 할당) | RFC1918 또는 CGNAT, IPv4 |
-| **Service CIDR** | ClusterIP 대역 (기본 10.100.0.0/16 또는 172.20.0.0/16) | - |
+| **Service CIDR** | ClusterIP 대역. 미지정 시 EKS 가 자동 선택(10.100.0.0/16, 172.20.0.0/16, 172.16.0.0/16 등) | **클러스터 생성 시 명시 지정 권장** (생성 후 변경 불가) |
 
 **규칙**
 - 위 4개 대역은 **서로 겹치면 안 됩니다** (VPC 보조 CIDR 포함)
@@ -120,7 +120,9 @@ spec:
 ## 3.5 CNI 선택
 
 - **VPC CNI 는 하이브리드 노드에서 동작하지 않습니다.** (EKS 애드온 VPC CNI DaemonSet 은 하이브리드 노드를 자동 제외)
-- **Cilium**(권장) 또는 **Calico** 를 하이브리드 노드에만 설치
+- **Cilium** 을 하이브리드 노드에만 설치 – AWS 가 빌드한 차트(`oci://public.ecr.aws/eks/cilium/cilium`, v1.17.x/v1.18.x)를 써야 AWS 기술지원 대상
+- Calico 도 동작하지만 AWS 공식 문서에서 빠졌고(예제는 `aws-samples/eks-hybrid-examples`), AWS 지원 대상이 아님
+- AWS 지원 범위: VXLAN 터널 모드, Cluster Scope IPAM, K8s NetworkPolicy, BGP Control Plane, Cilium Ingress/Gateway, LB IPAM, kube-proxy replacement (IPv4)
 - IPAM 의 Pod CIDR 풀은 반드시 `remotePodNetworks` 와 일치
 - 클라우드 노드와 하이브리드 노드가 공존하면 **CNI 는 노드 어피니티로 분리**
 
@@ -130,7 +132,7 @@ spec:
 | BGP | BGP Control Plane | 내장 BGP (BIRD) |
 | LB IPAM / L2 Announcement | ✅ (MetalLB 대체 가능) | 별도 (MetalLB 등) |
 | Ingress / Gateway API | ✅ | - |
-| AWS 기술지원 범위 | 문서 기준 확인 필요 | 문서 기준 확인 필요 |
+| AWS 기술지원 | ✅ (AWS 빌드 차트) | ❌ |
 
 ## 3.6 방화벽 포트 / 엔드포인트 요구사항
 
@@ -196,7 +198,7 @@ flowchart LR
 | 요구 | 방법 |
 |---|---|
 | AWS ALB/NLB → 하이브리드 Pod | **AWS Load Balancer Controller**, `target-type: ip` (Pod CIDR 라우팅 필요). LBC 는 클라우드 노드에서 실행 권장 |
-| 온프레미스 LB IP (Service type LoadBalancer) | **Cilium LB IPAM + BGP/L2 Announcement** 또는 **MetalLB** |
+| 온프레미스 LB IP (Service type LoadBalancer) | **Cilium LB IPAM + BGP/L2 Announcement** 또는 **MetalLB** → 인터넷 직접 수신 설계는 [10. 온프레미스 인그레스](10-onprem-ingress.md) |
 | 기존 하드웨어 LB (F5 등) | 벤더 컨트롤러 (F5 CIS 등) 또는 NodePort |
 | 인그레스 | Cilium Ingress/Gateway API, ingress-nginx 등 |
 

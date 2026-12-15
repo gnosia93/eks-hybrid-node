@@ -90,7 +90,7 @@ sequenceDiagram
     Note over Node: containerd, kubelet, kubectl,<br/>SSM agent, aws-iam-authenticator,<br/>ecr-credential-provider 설치
     Admin->>Node: ⑥ nodeadm init -c nodeConfig.yaml
     Node->>AWS: ⑦ SSM 등록 (mi-xxxx) → Role 임시 자격증명 획득
-    Node->>AWS: ⑧ eks:DescribeCluster (엔드포인트, CA, Service CIDR)
+    Node->>AWS: ⑧ eks:DescribeCluster (엔드포인트, CA, Service CIDR)<br/>+ eks:ListAccessEntries (사전 검증)
     Node->>CP: ⑨ kubelet 이 IAM 토큰으로 인증 → Node 객체 등록
     CP-->>Node: Node 등록 (상태: NotReady)
     Admin->>CP: ⑩ CNI(Cilium) 설치
@@ -205,7 +205,6 @@ flowchart LR
     subgraph ONP["가상 온프레미스 VPC 10.80.0.0/16"]
         N1["onprem-node-1<br/>Ubuntu 22.04<br/>Cilium"]
         N2["onprem-node-2<br/>Ubuntu 22.04<br/>Cilium"]
-        NAT["NAT GW<br/>(DC 인터넷 출구)"]
         EICE["EC2 Instance<br/>Connect Endpoint<br/>(SSH 점프)"]
     end
     ENI --- TGW
@@ -213,9 +212,8 @@ flowchart LR
     ALB --- TGW
     TGW --- N1
     TGW --- N2
-    N1 --> NAT
-    N2 --> NAT
-    NAT -->|"API 443 · SSM · ECR"| CP
+    TGW -->|"0.0.0.0/0 (중앙 집중 egress)"| NATG["EKS VPC NAT GW"]
+    NATG -->|"API 443 · SSM · ECR"| CP
 ```
 
 | 항목 | 값 |
@@ -223,7 +221,7 @@ flowchart LR
 | EKS VPC | 10.0.0.0/16 |
 | Remote Node Network | 10.80.0.0/16 |
 | Remote Pod Network | 10.85.0.0/16 (노드당 /25) |
-| Service CIDR | 172.20.0.0/16 |
+| Service CIDR | 172.16.0.0/16 |
 
 ---
 이전: [01. 개요](01-overview.md) · 다음: [03. 네트워크](03-networking.md)

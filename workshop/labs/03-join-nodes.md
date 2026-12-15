@@ -10,7 +10,7 @@
 source workshop/scripts/env.sh
 cd workshop/terraform
 
-for ID in $HYBRID_INSTANCE_IDS; do
+for ID in $(echo $HYBRID_INSTANCE_IDS); do   # $(echo) 는 zsh 에서도 단어 분리됨
   scp -i hybrid-node-key.pem \
     -o ProxyCommand="aws ec2-instance-connect open-tunnel --region $AWS_REGION --instance-id %h" \
     ../out/nodeConfig.yaml ../scripts/join-node.sh ubuntu@${ID}:~/
@@ -26,8 +26,8 @@ cd ../..
 # 사전 점검 (docs/07 체크리스트의 일부)
 swapon --show; timedatectl | grep synchronized; uname -r
 
-# 조인 (클러스터 버전과 동일하게. 예: 1.33)
-sudo ./join-node.sh 1.33 ./nodeConfig.yaml
+# 조인 (클러스터 버전과 동일하게. 예: 1.35)
+sudo ./join-node.sh 1.35 ./nodeConfig.yaml
 ```
 
 > 클러스터 버전은 로컬에서 `echo $CLUSTER_VERSION` 으로 확인하세요.
@@ -41,7 +41,7 @@ chmod +x nodeadm
 
 # 2) 구성요소 설치: containerd, kubelet, kubectl, CNI plugins, SSM agent,
 #    aws-iam-authenticator, ecr-credential-provider
-sudo ./nodeadm install 1.33 --credential-provider ssm
+sudo ./nodeadm install 1.35 --credential-provider ssm
 
 # 3) 초기화 및 조인
 sudo ./nodeadm init -c file://nodeConfig.yaml
@@ -50,8 +50,9 @@ sudo ./nodeadm init -c file://nodeConfig.yaml
 `nodeadm init` 중 일어나는 일:
 1. SSM Agent 를 Activation 으로 등록 → `mi-xxxxxxxx` 발급
 2. Hybrid Nodes Role 임시 자격증명 획득 (`/root/.aws/credentials` 자동 갱신)
-3. `eks:DescribeCluster` 로 API 엔드포인트, CA, Service CIDR 조회
-4. kubelet 구성 생성 및 시작 → API 서버에 Node 등록
+3. 사전 검증: `eks:ListAccessEntries` 로 HYBRID_LINUX Access Entry 확인, 노드 → API 엔드포인트 연결 확인
+4. `eks:DescribeCluster` 로 API 엔드포인트, CA, Service CIDR 조회
+5. kubelet 구성 생성 및 시작 → API 서버에 Node 등록
 
 ## 3. 노드에서 확인
 
@@ -100,7 +101,7 @@ kubectl -n kube-system logs $KP | tail -3      # 성공하면 10250 경로 OK
 | 증상 | 확인 |
 |---|---|
 | `nodeadm init` 이 SSM 등록에서 실패 | Activation 만료/등록 수, 노드 → `ssm.<region>.amazonaws.com` 443, 시간 동기화 |
-| `AccessDeniedException ... eks:DescribeCluster` | Role 정책 |
+| `AccessDeniedException ... eks:DescribeCluster` / `eks:ListAccessEntries` | Role 정책 (`terraform/iam.tf`). 정책을 막 고쳤다면 1분 후 `sudo nodeadm init -c file://nodeConfig.yaml` 재실행 (install 은 다시 할 필요 없음) |
 | 노드가 `kubectl get nodes` 에 안 보임 | Access Entry, `journalctl -u kubelet` 의 `Unauthorized` |
 | `kubectl logs` 타임아웃 | EKS VPC 라우트 테이블의 10.80/16 → TGW, 온프레미스 SG 10250 |
 

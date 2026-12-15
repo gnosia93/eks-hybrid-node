@@ -57,17 +57,23 @@ kubectl -n demo exec $CLIENT -- wget -qO- http://$WEB_IP
 ```bash
 CLIENT_IP=$(kubectl -n demo get pod $CLIENT -o jsonpath='{.status.podIP}')
 WEB=$(kubectl -n demo get pod -l app=onprem-web -o jsonpath='{.items[0].metadata.name}')
-kubectl -n demo exec $WEB -- curl -s -m 3 -o /dev/null -w '%{http_code}\n' http://$CLIENT_IP:80 || echo "(busybox 는 포트를 열지 않으므로 connection refused 가 정상 - 경로는 도달)"
+kubectl -n demo exec $WEB -- curl -s -m 3 -o /dev/null -w '%{http_code}\n' http://$CLIENT_IP:80; echo "exit=$?"
 ```
+| 결과 | 의미 |
+|---|---|
+| `000` + **exit=7** (connection refused) | ✅ 패킷이 클라우드 Pod 까지 **도달**함 (busybox 가 80 포트를 열지 않았을 뿐) |
+| `000` + **exit=28** (timeout) | ❌ 라우팅/보안그룹 문제 (TGW 라우트, 클라우드 노드 SG 의 Remote CIDR 허용 확인) |
 > 하이브리드 Pod 에서 VPC 로 나가는 트래픽은 Cilium 이 기본적으로 **노드 IP(10.80.x.x)로 SNAT** 합니다.
 
 ## 5. 스케줄링 패턴 실습
 
 ### (a) 사이트 레이블 추가 – 다중 사이트 시뮬레이션
 ```bash
-HN=($(kubectl get nodes -l eks.amazonaws.com/compute-type=hybrid -o jsonpath='{.items[*].metadata.name}'))
-kubectl label node ${HN[0]} topology.kubernetes.io/zone=site-seoul --overwrite
-kubectl label node ${HN[1]} topology.kubernetes.io/zone=site-busan --overwrite
+# bash/zsh 모두 동작하도록 배열 대신 jsonpath 인덱스 사용 (zsh 배열은 1부터 시작)
+HN1=$(kubectl get nodes -l eks.amazonaws.com/compute-type=hybrid -o jsonpath='{.items[0].metadata.name}')
+HN2=$(kubectl get nodes -l eks.amazonaws.com/compute-type=hybrid -o jsonpath='{.items[1].metadata.name}')
+kubectl label node $HN1 topology.kubernetes.io/zone=site-seoul --overwrite
+kubectl label node $HN2 topology.kubernetes.io/zone=site-busan --overwrite
 kubectl get nodes -L topology.kubernetes.io/zone,eks.amazonaws.com/compute-type
 ```
 

@@ -5,3 +5,4 @@
 terraform.tfvars
 workshop/.env
 workshop/out/
+tfplan

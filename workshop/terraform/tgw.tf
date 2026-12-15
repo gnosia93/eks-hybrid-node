@@ -1,5 +1,21 @@
 # ---------------------------------------------------------------------------
 # Transit Gateway = 실제 환경의 Site-to-Site VPN / Direct Connect 역할
+#
+# [워크샵에서 테스트 가능한 것]
+#   - TGW 첨부 / 라우트 테이블(association, propagation, static route)
+#   - VPC 라우트 테이블 -> TGW 경로
+#   - TGW 를 통과하는 실제 트래픽: 컨트롤 플레인 -> kubelet(10250), 웹훅,
+#     클라우드 Pod <-> 하이브리드 Pod, ALB -> 하이브리드 Pod
+#
+# [워크샵에서 테스트 불가능한 것] (실제 온프레미스 장비/회선이 없기 때문)
+#   - VPN 첨부: IPsec 터널 수립, 터널 2개 이중화, Customer Gateway 설정
+#   - DX: Direct Connect Gateway + Transit VIF, MACsec, 회선 장애
+#   - BGP: 온프레미스 라우터가 Node/Pod CIDR 을 광고 -> TGW 자동 전파
+#          (여기서는 onprem VPC 첨부의 자동 전파 + Pod CIDR 정적 라우트로 대체)
+#   - DX 우선 / VPN 백업 페일오버, ECMP
+#   - 실제 WAN 특성: 지연(RTT), 대역폭 제한, IPsec MTU(약 1400) 와 PMTUD
+#     (TGW VPC 첨부는 리전 내부라 지연이 매우 작고 MTU 8500 까지 허용)
+#   자세한 설명: docs/08-transit-gateway.md 8.9, docs/09-connectivity-vpn-vs-dx.md
 # ---------------------------------------------------------------------------
 resource "aws_ec2_transit_gateway" "this" {
   description                     = "${var.cluster_name} hybrid connectivity (simulates VPN/DX)"
@@ -33,6 +49,15 @@ resource "aws_ec2_transit_gateway_route" "remote_pod" {
   transit_gateway_route_table_id = aws_ec2_transit_gateway.this.association_default_route_table_id
 }
 
+# 중앙 집중 egress: 온프레미스 VPC 의 인터넷 트래픽(0.0.0.0/0)을 EKS VPC 로 보내 NAT 사용
+# (EKS VPC 의 TGW 첨부 서브넷 = private 서브넷 -> 0.0.0.0/0 -> NAT -> IGW,
+#  응답은 public 라우트 테이블의 10.80.0.0/16 -> TGW 로 복귀)
+resource "aws_ec2_transit_gateway_route" "default_egress" {
+  destination_cidr_block         = "0.0.0.0/0"
+  transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.eks.id
+  transit_gateway_route_table_id = aws_ec2_transit_gateway.this.association_default_route_table_id
+}
+
 # ---------------------------------------------------------------------------
 # VPC 라우트 테이블
 # ---------------------------------------------------------------------------
@@ -55,12 +80,12 @@ resource "aws_route" "eks_to_remote" {
   depends_on = [aws_ec2_transit_gateway_vpc_attachment.eks]
 }
 
-# 온프레미스 -> EKS VPC 는 TGW 로
+# 온프레미스 -> 모든 목적지(EKS VPC + 인터넷)는 TGW 로
 resource "aws_route" "onprem_to_eks" {
   count = length(local.onprem_rt_ids)
 
   route_table_id         = local.onprem_rt_ids[count.index]
-  destination_cidr_block = var.eks_vpc_cidr
+  destination_cidr_block = "0.0.0.0/0"
   transit_gateway_id     = aws_ec2_transit_gateway.this.id
 
   depends_on = [aws_ec2_transit_gateway_vpc_attachment.onprem]
