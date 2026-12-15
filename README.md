@@ -4,11 +4,10 @@
 
 ![](https://github.com/gnosia93/eks-hybrid-node/blob/main/hybrid-arch.jpg)
 
-* Architecture Overview (eBGP Design)  
-This architecture uses an eBGP (External BGP) design across different network tiers (Border Router, Spine, ToR switches, and EKS Hybrid Nodes). By assigning distinct private ASNs (64512–65534) to each tier/rack, the network prevents routing loops natively via AS-Path checks, enables fast failover, and supports ECMP load balancing for Pod CIDRs and LoadBalancer VIPs.
+### On-Premises BGP Design Note (eBGP vs. iBGP) ###
+* eBGP Reference: This diagram illustrates a standard eBGP design using distinct private ASNs per tier/rack for native loop prevention and ECMP load balancing.
+* Flexible Deployment (iBGP/OSPF): Assigning separate ASNs to every switch is not mandatory. Existing data centers using a single ASN (iBGP or OSPF) can keep their current network ASN and simply establish eBGP peering between ToR switches and EKS Hybrid Nodes (e.g., ASN 65100).
 
-* Flexibility for Existing Environments (iBGP / OSPF Option)  
-Note that assigning a unique ASN to every switch is not mandatory. If your existing data center already operates under a single ASN (using iBGP or an IGP like OSPF), you can retain your existing data center ASN across all physical switches and simply establish an eBGP peering session between the ToR switches and the EKS Hybrid Nodes (using a single shared Kubernetes ASN, e.g., 65100).
 
 
 
