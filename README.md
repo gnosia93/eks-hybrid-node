@@ -29,6 +29,11 @@
 | 08 | [Transit Gateway](docs/08-transit-gateway.md) | TGW 개념(첨부/연관/전파), Hybrid Nodes 라우팅, TGW vs VGW vs Peering, 설계 패턴, **워크샵에서 테스트 불가한 부분** |
 | 09 | [VPN vs Direct Connect](docs/09-connectivity-vpn-vs-dx.md) | 두 방식 비교, Hybrid Nodes 관점 차이, **추천 연결 아키텍처 A~D**, 선택 가이드 |
 | 10 | [온프레미스 인터넷 직접 수신](docs/10-onprem-ingress.md) | AWS/ELB 미경유 인그레스, Cilium LB IPAM + BGP, DMZ 아키텍처, ELB 대체 체크리스트, 페일오버 패턴 |
+| 11 | [Cilium 심화](docs/11-cilium-deep-dive.md) | eBPF 구조, IPAM, 라우팅 모드(VXLAN/Native), BGP 운영, KPR, NetworkPolicy/Hubble, **성능 벤치마크·튜닝** |
+| 12 | [Access Entry / Pod Identity / IRSA](docs/12-access-entry-pod-identity-irsa.md) | 클러스터 인증·인가, 노드 조인 권한, Pod → AWS 자격증명, 하이브리드 노드 고려사항 |
+| 13 | [CNI 의 역할과 종류](docs/13-cni-overview.md) | CNI 스펙·호출 흐름, CNI 의 역할, 라우팅 방식, 주요 CNI 비교, Hybrid Nodes 에서의 선택 |
+
+📊 **발표자료**: [pptx/EKS-Hybrid-Nodes.pptx](pptx/EKS-Hybrid-Nodes.pptx) (생성 스크립트: `pptx/build/build.js`)
 
 ## 🛠 워크샵 (`workshop/`)
 

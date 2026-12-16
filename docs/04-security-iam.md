@@ -110,7 +110,7 @@ aws eks create-access-entry \
 ### 워크로드
 - [ ] Pod Security Admission(`restricted`/`baseline`) 적용
 - [ ] Secrets 봉투 암호화 – EKS 는 KMS 로 etcd 시크릿 암호화 지원 (클러스터 설정)
-- [ ] 애플리케이션 AWS 권한은 Pod Identity/IRSA
+- [ ] 애플리케이션 AWS 권한은 Pod Identity/IRSA → 상세: [12. Access Entry / Pod Identity / IRSA](12-access-entry-pod-identity-irsa.md)
 
 ## 4.5 Pod Identity / IRSA on Hybrid Nodes
 

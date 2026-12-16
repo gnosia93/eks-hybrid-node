@@ -244,4 +244,4 @@ AWS VPC 라우터는 **BGP 피어링**과 **L2(ARP) 기반 VIP 광고**를 지�
 - [ ] WAF/DDoS 정책 동작
 
 ---
-이전: [09. VPN vs Direct Connect](09-connectivity-vpn-vs-dx.md) · 실습: [워크샵 시작하기](../workshop/README.md)
+이전: [09. VPN vs Direct Connect](09-connectivity-vpn-vs-dx.md) · 다음: [11. Cilium 심화](11-cilium-deep-dive.md) · 실습: [워크샵 시작하기](../workshop/README.md)
