@@ -6,21 +6,33 @@ const PptxGenJS = require("pptxgenjs");
 const IMG = (f) => path.join(__dirname, "..", "..", "images", f);
 const OUT = path.join(__dirname, "..", "EKS-Hybrid-Nodes.pptx");
 
+// ---------- 디자인 토큰 ----------
 const C = {
-  navy: "232F3E",
-  navy2: "37475A",
+  bg: "0E1726",      // 표지·섹션 배경
+  navy: "1A2233",    // 제목 / 진한 텍스트
+  navy2: "3B4A63",   // 다이어그램 기본 박스
   orange: "FF9900",
-  teal: "007D8C",
-  green: "1D8102",
-  red: "D13212",
-  purple: "6B40B5",
-  gray: "F2F4F7",
-  line: "C9D1DB",
-  text: "16191F",
-  sub: "5F6B7A",
+  teal: "00A3A1",
+  blue: "2F6FEB",
+  green: "1AAE6F",
+  red: "E5484D",
+  purple: "7B61FF",
+  pink: "E5487A",
+  gray: "F5F7FA",    // 카드 / 연한 박스
+  line: "E3E8EF",
+  text: "2A3342",
+  sub: "6B778C",
   white: "FFFFFF",
 };
-const FONT = "맑은 고딕";
+// 장별 강조색
+const ACCENT = { "01": C.orange, "02": C.blue, "03": C.teal, "04": C.purple, "05": C.green, "06": C.pink, "07": C.blue, "08": C.orange };
+const SECTION_NAME = {
+  "01": "개요", "02": "아키텍처", "03": "네트워크 설계", "04": "보안 / IAM",
+  "05": "CNI 와 Cilium", "06": "노드 수명주기", "07": "운영", "08": "도입 가이드",
+};
+const FONT = "Apple SD Gothic Neo";
+const MONO = "Menlo";
+const SHADOW = { type: "outer", color: "1A2233", opacity: 0.1, blur: 6, offset: 1.5, angle: 90 };
 
 const pptx = new PptxGenJS();
 pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 in
@@ -28,28 +40,49 @@ pptx.title = "Amazon EKS Hybrid Nodes";
 pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
 
 let pageNo = 0;
+let cur = { num: "", accent: C.orange };
 
 // ---------- 공통 헬퍼 ----------
 function base(title, subtitle) {
   const s = pptx.addSlide();
   pageNo++;
+  const a = cur.accent;
   s.background = { color: C.white };
-  s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.08, fill: { color: C.orange }, line: { color: C.orange } });
-  s.addText(title, { x: 0.5, y: 0.25, w: 12.3, h: 0.6, fontFace: FONT, fontSize: 24, bold: true, color: C.navy });
-  if (subtitle) s.addText(subtitle, { x: 0.5, y: 0.8, w: 12.3, h: 0.4, fontFace: FONT, fontSize: 13, color: C.sub });
-  s.addShape(pptx.ShapeType.line, { x: 0.5, y: 1.25, w: 12.33, h: 0, line: { color: C.line, width: 1 } });
-  s.addText("Amazon EKS Hybrid Nodes", { x: 0.5, y: 7.05, w: 6, h: 0.3, fontFace: FONT, fontSize: 9, color: C.sub });
-  s.addText(String(pageNo), { x: 12.3, y: 7.05, w: 0.6, h: 0.3, fontFace: FONT, fontSize: 9, color: C.sub, align: "right" });
+  // 제목 영역
+  s.addShape(pptx.ShapeType.rect, { x: 0.5, y: 0.42, w: 0.08, h: 0.48, fill: { color: a }, line: { color: a } });
+  s.addText(title, { x: 0.72, y: 0.3, w: 9.6, h: 0.72, fontFace: FONT, fontSize: 26, bold: true, color: C.navy, valign: "middle", margin: 0 });
+  if (subtitle) s.addText(subtitle, { x: 0.72, y: 0.95, w: 12, h: 0.38, fontFace: FONT, fontSize: 13, color: C.sub, valign: "middle", margin: 0 });
+  if (cur.num) {
+    s.addText([
+      { text: cur.num + "  ", options: { bold: true, color: a } },
+      { text: SECTION_NAME[cur.num], options: { color: C.sub } },
+    ], { x: 9.8, y: 0.42, w: 3.03, h: 0.4, fontFace: FONT, fontSize: 11, align: "right", margin: 0 });
+  }
+  // 푸터
+  s.addShape(pptx.ShapeType.line, { x: 0.5, y: 6.98, w: 12.33, h: 0, line: { color: C.line, width: 0.75 } });
+  s.addText("Amazon EKS Hybrid Nodes", { x: 0.5, y: 7.03, w: 6, h: 0.3, fontFace: FONT, fontSize: 9, color: C.sub, margin: 0 });
+  s.addText(String(pageNo), { x: 12.2, y: 7.03, w: 0.63, h: 0.3, fontFace: FONT, fontSize: 10, bold: true, color: a, align: "right", margin: 0 });
   return s;
 }
 
+function decoCircles(s, color) {
+  s.addShape(pptx.ShapeType.ellipse, { x: 8.6, y: -1.6, w: 6.4, h: 6.4, fill: { color, transparency: 88 }, line: { color, transparency: 100 } });
+  s.addShape(pptx.ShapeType.ellipse, { x: 10.4, y: 3.6, w: 4.2, h: 4.2, fill: { color: C.white, transparency: 100 }, line: { color, width: 1.5, transparency: 40 } });
+  s.addShape(pptx.ShapeType.ellipse, { x: 9.6, y: 6.1, w: 0.45, h: 0.45, fill: { color }, line: { color } });
+}
+
 function section(num, title, desc) {
+  cur = { num, accent: ACCENT[num] || C.orange };
+  const a = cur.accent;
   const s = pptx.addSlide();
   pageNo++;
-  s.background = { color: C.navy };
-  s.addText(num, { x: 0.8, y: 2.2, w: 3, h: 1.2, fontFace: FONT, fontSize: 60, bold: true, color: C.orange });
-  s.addText(title, { x: 0.8, y: 3.4, w: 11.5, h: 0.9, fontFace: FONT, fontSize: 36, bold: true, color: C.white });
-  if (desc) s.addText(desc, { x: 0.8, y: 4.3, w: 11.5, h: 0.8, fontFace: FONT, fontSize: 16, color: "C9D1DB" });
+  s.background = { color: C.bg };
+  decoCircles(s, a);
+  s.addText("CHAPTER", { x: 0.9, y: 1.7, w: 4, h: 0.4, fontFace: FONT, fontSize: 14, bold: true, color: a, charSpacing: 4, margin: 0 });
+  s.addText(num, { x: 0.82, y: 2.05, w: 4, h: 1.6, fontFace: FONT, fontSize: 96, bold: true, color: C.white, margin: 0 });
+  s.addShape(pptx.ShapeType.rect, { x: 0.9, y: 3.85, w: 1.2, h: 0.08, fill: { color: a }, line: { color: a } });
+  s.addText(title, { x: 0.9, y: 4.1, w: 9, h: 0.9, fontFace: FONT, fontSize: 38, bold: true, color: C.white, margin: 0 });
+  if (desc) s.addText(desc, { x: 0.9, y: 5.0, w: 9, h: 0.6, fontFace: FONT, fontSize: 16, color: "AEB8C7", margin: 0 });
   return s;
 }
 
@@ -60,57 +93,65 @@ function bullets(s, items, o = {}) {
     return {
       text: t,
       options: {
-        bullet: lv === 0 ? { code: "25A0" } : { code: "2013" },
+        bullet: lv === 0 ? { code: "25CF", indent: 16 } : { code: "2013", indent: 16 },
         indentLevel: lv,
         fontSize: (o.fontSize || 16) - lv * 2,
         color: lv === 0 ? C.text : C.sub,
-        paraSpaceAfter: 6,
+        paraSpaceAfter: 8,
       },
     };
   });
-  s.addText(arr, { x: o.x ?? 0.6, y: o.y ?? 1.45, w: o.w ?? 12.1, h: o.h ?? 5.4, fontFace: FONT, valign: "top", margin: 4 });
+  s.addText(arr, { x: o.x ?? 0.6, y: o.y ?? 1.55, w: o.w ?? 12.1, h: o.h ?? 5.3, fontFace: FONT, valign: "top", margin: 4 });
 }
 
 function table(s, rows, o = {}) {
   const fs = o.fontSize || 12;
+  const a = cur.accent;
+  const none = { type: "none" };
+  const hline = { type: "solid", pt: 0.75, color: C.line };
   const data = rows.map((r, i) =>
-    r.map((cell) => ({
+    r.map((cell, j) => ({
       text: String(cell),
       options:
         i === 0
-          ? { bold: true, color: C.white, fill: { color: C.navy2 }, fontSize: fs, align: "center" }
-          : { color: C.text, fill: { color: i % 2 === 0 ? C.gray : C.white }, fontSize: fs },
+          ? { bold: true, color: C.white, fill: { color: C.navy }, fontSize: fs, align: "center",
+              border: [none, none, { type: "solid", pt: 2.5, color: a }, none] }
+          : { color: j === 0 ? C.navy : C.text, bold: j === 0 && !o.plainFirst, fill: { color: i % 2 === 0 ? C.gray : C.white }, fontSize: fs,
+              border: [none, none, hline, none] },
     }))
   );
   s.addTable(data, {
     x: o.x ?? 0.5,
-    y: o.y ?? 1.45,
+    y: o.y ?? 1.55,
     w: o.w ?? 12.33,
     colW: o.colW,
     fontFace: FONT,
-    border: { type: "solid", color: C.line, pt: 0.75 },
     valign: "middle",
-    margin: 0.06,
+    margin: [0.05, 0.1, 0.05, 0.1],
     rowH: o.rowH,
   });
 }
 
 function box(s, x, y, w, h, text, fill = C.gray, o = {}) {
+  const light = fill === C.gray || fill === C.white;
   s.addShape(pptx.ShapeType.roundRect, {
-    x, y, w, h, rectRadius: 0.08,
-    fill: { color: fill },
-    line: { color: o.line || (fill === C.gray || fill === C.white ? C.line : fill), width: 1 },
+    x, y, w, h, rectRadius: 0.1,
+    fill: { color: light ? C.white : fill },
+    line: { color: o.line || (light ? C.line : fill), width: 1 },
+    shadow: SHADOW,
   });
   s.addText(text, {
     x, y, w, h, fontFace: FONT, fontSize: o.fontSize || 12, bold: !!o.bold,
-    color: o.color || (fill === C.gray || fill === C.white ? C.text : C.white),
+    color: o.color || (light ? C.text : C.white),
     align: "center", valign: o.valign || "middle", margin: 4,
   });
 }
 
 function group(s, x, y, w, h, label, color = C.navy2) {
-  s.addShape(pptx.ShapeType.rect, { x, y, w, h, fill: { color: C.white }, line: { color, width: 1.5, dashType: "dash" } });
-  s.addText(label, { x: x + 0.1, y: y + 0.05, w: w - 0.2, h: 0.35, fontFace: FONT, fontSize: 12, bold: true, color });
+  s.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.12, fill: { color, transparency: 94 }, line: { color, width: 1, transparency: 40 } });
+  const lw = Math.min(w - 0.3, 0.35 + label.length * 0.13);
+  s.addShape(pptx.ShapeType.roundRect, { x: x + 0.15, y: y - 0.17, w: lw, h: 0.34, rectRadius: 0.17, fill: { color }, line: { color } });
+  s.addText(label, { x: x + 0.15, y: y - 0.17, w: lw, h: 0.34, fontFace: FONT, fontSize: 11, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
 }
 
 function arrow(s, x1, y1, x2, y2, label, o = {}) {
@@ -118,22 +159,51 @@ function arrow(s, x1, y1, x2, y2, label, o = {}) {
   s.addShape(pptx.ShapeType.line, {
     x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1) || 0.001, h: Math.abs(y2 - y1) || 0.001,
     flipH, flipV,
-    line: { color: o.color || C.navy2, width: o.width || 1.5, dashType: o.dash ? "dash" : "solid", endArrowType: "triangle", beginArrowType: o.both ? "triangle" : undefined },
+    line: { color: o.color || "8A96A8", width: o.width || 1.5, dashType: o.dash ? "dash" : "solid", endArrowType: "triangle", beginArrowType: o.both ? "triangle" : undefined },
   });
   if (label) {
     s.addText(label, {
       x: (x1 + x2) / 2 - 1.5 + (o.dx || 0), y: (y1 + y2) / 2 - 0.35 + (o.dy || 0), w: 3, h: 0.3,
-      fontFace: FONT, fontSize: 10, color: o.color || C.navy2, align: "center",
+      fontFace: FONT, fontSize: 10, bold: true, color: o.color || C.navy2, align: "center",
     });
   }
 }
 
 function callout(s, text, o = {}) {
   const y = o.y ?? 6.25, h = o.h ?? 0.65;
-  const col = o.color || C.orange;
-  s.addShape(pptx.ShapeType.rect, { x: 0.5, y, w: 12.33, h, fill: { color: "FFF5E6" }, line: { color: col, width: 1 } });
-  s.addShape(pptx.ShapeType.rect, { x: 0.5, y, w: 0.1, h, fill: { color: col }, line: { color: col } });
-  s.addText(text, { x: 0.75, y, w: 12, h, fontFace: FONT, fontSize: o.fontSize || 13, color: C.text, valign: "middle" });
+  const col = o.color || cur.accent;
+  s.addShape(pptx.ShapeType.roundRect, { x: 0.5, y, w: 12.33, h, rectRadius: 0.1, fill: { color: col, transparency: 90 }, line: { color: col, transparency: 60, width: 1 } });
+  const d = 0.36;
+  s.addShape(pptx.ShapeType.ellipse, { x: 0.72, y: y + (h - d) / 2, w: d, h: d, fill: { color: col }, line: { color: col } });
+  s.addText(o.icon || "!", { x: 0.72, y: y + (h - d) / 2, w: d, h: d, fontFace: FONT, fontSize: 13, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
+  s.addText(text, { x: 1.25, y, w: 11.4, h, fontFace: FONT, fontSize: o.fontSize || 13, color: C.navy, valign: "middle", margin: 0 });
+}
+
+// 카드: 흰 배경 + 그림자 + 상단 강조선
+function card(s, x, y, w, h, title, body, o = {}) {
+  const col = o.color || cur.accent;
+  s.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.12, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: SHADOW });
+  s.addShape(pptx.ShapeType.rect, { x: x + 0.25, y, w: 0.9, h: 0.07, fill: { color: col }, line: { color: col } });
+  let ty = y + 0.25;
+  if (o.num) {
+    s.addText(o.num, { x: x + 0.25, y: ty, w: w - 0.5, h: 0.5, fontFace: FONT, fontSize: 22, bold: true, color: col, margin: 0 });
+    ty += 0.5;
+  }
+  s.addText(title, { x: x + 0.25, y: ty, w: w - 0.5, h: 0.5, fontFace: FONT, fontSize: o.titleSize || 17, bold: true, color: C.navy, valign: "middle", margin: 0 });
+  if (body) {
+    const items = Array.isArray(body) ? body : null;
+    s.addText(
+      items ? items.map((t) => ({ text: t, options: { bullet: { code: "25CF", indent: 13 }, paraSpaceAfter: 6 } })) : body,
+      { x: x + 0.25, y: ty + 0.55, w: w - 0.5, h: h - (ty - y) - 0.7, fontFace: FONT, fontSize: o.fontSize || 13, color: C.text, valign: "top", margin: 0 }
+    );
+  }
+}
+
+// 이미지 프레임
+function framedImage(s, file, x, y, w) {
+  const h = w * (756 / 1344);
+  s.addShape(pptx.ShapeType.roundRect, { x: x - 0.08, y: y - 0.08, w: w + 0.16, h: h + 0.16, rectRadius: 0.1, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: SHADOW });
+  s.addImage({ path: IMG(file), x, y, w, h });
 }
 
 function notes(s, t) { s.addNotes(t); }
@@ -144,12 +214,23 @@ function notes(s, t) { s.addNotes(t); }
 {
   const s = pptx.addSlide();
   pageNo++;
-  s.background = { color: C.navy };
-  s.addShape(pptx.ShapeType.rect, { x: 0, y: 5.9, w: 13.33, h: 0.08, fill: { color: C.orange }, line: { color: C.orange } });
-  s.addText("Amazon EKS Hybrid Nodes", { x: 0.8, y: 2.0, w: 11.7, h: 1.0, fontFace: FONT, fontSize: 44, bold: true, color: C.white });
-  s.addText("온프레미스·엣지 서버를 관리형 EKS 컨트롤 플레인에 붙이는 방법", { x: 0.8, y: 3.0, w: 11.7, h: 0.6, fontFace: FONT, fontSize: 22, color: C.orange });
-  s.addText("아키텍처 · 네트워크 · 보안/IAM · Cilium · 운영 · 도입 체크리스트", { x: 0.8, y: 3.8, w: 11.7, h: 0.5, fontFace: FONT, fontSize: 16, color: "C9D1DB" });
-  s.addText("※ 지원 OS·K8s·Cilium 버전, 애드온 호환성은 바뀔 수 있으므로 도입 전에 AWS 공식 문서를 확인하세요.", { x: 0.8, y: 6.3, w: 11.7, h: 0.4, fontFace: FONT, fontSize: 11, color: "9AA5B1" });
+  s.background = { color: C.bg };
+  decoCircles(s, C.orange);
+  s.addShape(pptx.ShapeType.ellipse, { x: 7.6, y: 2.2, w: 2.4, h: 2.4, fill: { color: C.teal, transparency: 80 }, line: { color: C.teal, transparency: 100 } });
+  s.addShape(pptx.ShapeType.roundRect, { x: 0.9, y: 1.55, w: 3.3, h: 0.42, rectRadius: 0.21, fill: { color: C.orange, transparency: 80 }, line: { color: C.orange } });
+  s.addText("AWS · Kubernetes · Hybrid Cloud", { x: 0.9, y: 1.55, w: 3.3, h: 0.42, fontFace: FONT, fontSize: 12, bold: true, color: C.orange, align: "center", valign: "middle", margin: 0 });
+  s.addText("Amazon EKS", { x: 0.9, y: 2.2, w: 9, h: 0.9, fontFace: FONT, fontSize: 48, bold: true, color: C.white, margin: 0 });
+  s.addText("Hybrid Nodes", { x: 0.9, y: 3.0, w: 9, h: 0.9, fontFace: FONT, fontSize: 48, bold: true, color: C.orange, margin: 0 });
+  s.addText("온프레미스·엣지 서버를 관리형 EKS 컨트롤 플레인에 붙이는 방법", { x: 0.9, y: 4.05, w: 9, h: 0.5, fontFace: FONT, fontSize: 20, color: "D5DCE6", margin: 0 });
+  const tags = ["아키텍처", "네트워크", "보안 / IAM", "CNI · Cilium", "운영", "도입 가이드"];
+  let tx = 0.9;
+  tags.forEach((t) => {
+    const w = 0.5 + [...t].reduce((n, ch) => n + (/[가-힣]/.test(ch) ? 0.19 : 0.095), 0);
+    s.addShape(pptx.ShapeType.roundRect, { x: tx, y: 4.9, w, h: 0.4, rectRadius: 0.2, fill: { color: C.white, transparency: 92 }, line: { color: "AEB8C7", transparency: 50 } });
+    s.addText(t, { x: tx, y: 4.9, w, h: 0.4, fontFace: FONT, fontSize: 12, color: C.white, align: "center", valign: "middle", margin: 0 });
+    tx += w + 0.15;
+  });
+  s.addText("※ 지원 OS·K8s·Cilium 버전과 애드온 호환성은 바뀔 수 있으므로 도입 전에 AWS 공식 문서를 확인하세요.", { x: 0.9, y: 6.6, w: 11, h: 0.4, fontFace: FONT, fontSize: 11, color: "7F8CA0", margin: 0 });
 }
 
 // 목차
@@ -157,21 +238,17 @@ function notes(s, t) { s.addNotes(t); }
   const s = base("목차");
   const items = [
     ["01", "개요", "정의, 필요성, 사용 사례, 다른 옵션과 비교"],
-    ["02", "아키텍처", "전체 구조, 책임 분담, 조인 흐름, 트래픽 흐름, 배포 패턴"],
-    ["03", "네트워크", "CIDR, VPN/DX, 라우팅, Pod 네트워크 3가지 방식, 포트, DNS"],
-    ["04", "보안 / IAM", "SSM vs Roles Anywhere, Hybrid Role, Access Entry, Pod Identity / IRSA"],
+    ["02", "아키텍처", "전체 구조, 책임 분담, 조인 흐름, 배포 패턴"],
+    ["03", "네트워크 설계", "CIDR, VPN/DX, 라우팅, Pod 네트워크 3가지 방식"],
+    ["04", "보안 / IAM", "노드 자격증명, Access Entry, Pod Identity / IRSA"],
     ["05", "CNI 와 Cilium", "CNI 역할·종류, eBPF, 라우팅 모드, BGP, 성능"],
-    ["06", "노드 수명주기", "nodeadm install/init/upgrade/uninstall"],
-    ["07", "운영", "애드온 호환성, 관측성, 스토리지, 회선 단절, 트러블슈팅"],
-    ["08", "도입 가이드", "추천 연결 아키텍처, 체크리스트, 흔한 실수 TOP 10, 워크샵"],
+    ["06", "노드 수명주기", "nodeadm install / init / upgrade / uninstall"],
+    ["07", "운영", "애드온 호환성, 회선 단절, 트러블슈팅"],
+    ["08", "도입 가이드", "추천 아키텍처, 체크리스트, 흔한 실수, 워크샵"],
   ];
   items.forEach(([n, t, d], i) => {
-    const col = i < 4 ? 0 : 1;
-    const row = i % 4;
-    const x = 0.6 + col * 6.2, y = 1.6 + row * 1.3;
-    s.addText(n, { x, y, w: 0.9, h: 0.9, fontFace: FONT, fontSize: 28, bold: true, color: C.orange });
-    s.addText(t, { x: x + 0.9, y, w: 5, h: 0.45, fontFace: FONT, fontSize: 18, bold: true, color: C.navy });
-    s.addText(d, { x: x + 0.9, y: y + 0.45, w: 5.1, h: 0.45, fontFace: FONT, fontSize: 12, color: C.sub });
+    const x = 0.5 + (i % 4) * 3.13, y = 1.65 + Math.floor(i / 4) * 2.6;
+    card(s, x, y, 2.93, 2.35, t, d, { num: n, color: ACCENT[n], titleSize: 18, fontSize: 12 });
   });
 }
 
@@ -217,12 +294,10 @@ section("01", "개요", "EKS Hybrid Nodes 가 무엇이고, 어떤 문제를 해
     ["버스트 확장", "평시 온프레미스, 피크 시 같은 클러스터의 클라우드 노드로 확장"],
   ];
   cases.forEach(([t, d], i) => {
-    const x = 0.6 + (i % 3) * 4.15, y = 1.6 + Math.floor(i / 3) * 2.6;
-    s.addShape(pptx.ShapeType.roundRect, { x, y, w: 3.95, h: 2.3, rectRadius: 0.1, fill: { color: C.gray }, line: { color: C.line } });
-    s.addShape(pptx.ShapeType.rect, { x, y, w: 3.95, h: 0.08, fill: { color: C.orange }, line: { color: C.orange } });
-    s.addText(t, { x: x + 0.2, y: y + 0.25, w: 3.6, h: 0.5, fontFace: FONT, fontSize: 18, bold: true, color: C.navy });
-    s.addText(d, { x: x + 0.2, y: y + 0.85, w: 3.6, h: 1.3, fontFace: FONT, fontSize: 13, color: C.text, valign: "top" });
+    const x = 0.5 + (i % 3) * 4.18, y = 1.65 + Math.floor(i / 3) * 2.65;
+    card(s, x, y, 3.97, 2.4, t, d, { num: "0" + (i + 1), fontSize: 14 });
   });
+  card(s, 0.5 + 2 * 4.18, 1.65 + 2.65, 3.97, 2.4, "공통점", "컨트롤 플레인은 AWS 가 관리하고,\n워크로드와 데이터는 고객 데이터센터에 둔다", { color: C.navy2, fontSize: 14 });
 }
 
 {
@@ -295,16 +370,18 @@ section("02", "아키텍처", "전체 구조 · 책임 분담 · 조인 흐름 �
 
 {
   const s = base("아키텍처 핵심 포인트");
-  bullets(s, [
-    "컨트롤 플레인은 AWS 관리 계정에 있고, 고객 VPC 의 클러스터 ENI(Cross-account ENI)로 고객 네트워크와 통신",
-    "하이브리드 노드는 VPC 밖에 있으므로 클러스터 ENI 까지의 라우팅 경로가 필요",
-    ["VPN/DX → TGW/VGW → VPC 서브넷 라우트 테이블", 1],
-    "클러스터 생성 시 지정한 Remote Node / Pod Network CIDR 로 가는 트래픽은 VPC 라우팅을 따름",
-    "노드는 SSM 또는 IAM Roles Anywhere 로 받은 임시 IAM 자격증명으로 API 서버에 인증",
-    "노드 레이블 eks.amazonaws.com/compute-type=hybrid 가 자동으로 붙음 → 스케줄링·어피니티에 활용",
-    "하이브리드 노드에는 자동 노드 프로비저닝(MNG, Karpenter, Cluster Autoscaler)이 없음",
-    ["서버 추가/제거는 PXE · Ansible · VMware 템플릿 등 고객 프로세스로 자동화", 1],
-  ]);
+  const pts = [
+    ["클러스터 ENI", "컨트롤 플레인은 AWS 관리 계정에 있고, 고객 VPC 의 클러스터 ENI(Cross-account ENI)로 고객 네트워크와 통신"],
+    ["라우팅 경로", "노드는 VPC 밖에 있으므로 VPN/DX → TGW/VGW → VPC 서브넷 라우트 테이블까지 경로가 필요"],
+    ["Remote Network", "클러스터에 선언한 Remote Node / Pod CIDR 로 가는 트래픽은 VPC 라우팅을 따름"],
+    ["임시 자격증명", "노드는 SSM 또는 IAM Roles Anywhere 로 받은 임시 IAM 자격증명으로 API 서버에 인증"],
+    ["노드 레이블", "eks.amazonaws.com/compute-type=hybrid 가 자동으로 붙음 → 스케줄링·어피니티에 활용"],
+    ["오토스케일링 없음", "MNG · Karpenter · Cluster Autoscaler 미지원 → PXE · Ansible · VMware 템플릿으로 자동화"],
+  ];
+  pts.forEach(([t, d], i) => {
+    const x = 0.5 + (i % 3) * 4.18, y = 1.65 + Math.floor(i / 3) * 2.6;
+    card(s, x, y, 3.97, 2.4, t, d, { num: "0" + (i + 1), fontSize: 13 });
+  });
 }
 
 {
@@ -403,11 +480,7 @@ section("02", "아키텍처", "전체 구조 · 책임 분담 · 조인 흐름 �
     ["C. 엣지 다중 사이트", "한 클러스터에 여러 사이트(공장/매장)\n\n사이트별 레이블\ntopology.kubernetes.io/zone=site-a\n+ 토폴로지 기반 스케줄링·트래픽 분산\n사이트별 CIDR 모두 등록", C.teal],
   ];
   pat.forEach(([t, d, c], i) => {
-    const x = 0.6 + i * 4.15;
-    s.addShape(pptx.ShapeType.rect, { x, y: 1.6, w: 3.95, h: 0.7, fill: { color: c }, line: { color: c } });
-    s.addText(t, { x, y: 1.6, w: 3.95, h: 0.7, fontFace: FONT, fontSize: 16, bold: true, color: C.white, align: "center", valign: "middle" });
-    s.addShape(pptx.ShapeType.rect, { x, y: 2.3, w: 3.95, h: 3.9, fill: { color: C.gray }, line: { color: C.line } });
-    s.addText(d, { x: x + 0.2, y: 2.45, w: 3.55, h: 3.6, fontFace: FONT, fontSize: 13, color: C.text, valign: "top" });
+    card(s, 0.5 + i * 4.18, 1.65, 3.97, 5.1, t, d, { color: c, fontSize: 14, titleSize: 17 });
   });
 }
 
@@ -450,7 +523,7 @@ section("03", "네트워크 설계", "Hybrid Nodes 도입에서 가장 많은 �
 
 {
   const s = base("VGW vs Transit Gateway");
-  s.addImage({ path: IMG("aws-network-arch.jpg"), x: 1.3, y: 1.4, w: 10.7, h: 6.02 * (10.7 / 10.7) * 0.94 });
+  framedImage(s, "aws-network-arch.jpg", 1.85, 1.6, 9.6);
 }
 
 {
@@ -470,7 +543,7 @@ section("03", "네트워크 설계", "Hybrid Nodes 도입에서 가장 많은 �
 
 {
   const s = base("Pod 네트워크 – 3가지 구성 방식");
-  s.addImage({ path: IMG("hybrid-network-1.jpg"), x: 1.3, y: 1.35, w: 10.7, h: 6.02 * 0.94 });
+  framedImage(s, "hybrid-network-1.jpg", 1.85, 1.6, 9.6);
 }
 
 {
@@ -490,7 +563,7 @@ section("03", "네트워크 설계", "Hybrid Nodes 도입에서 가장 많은 �
 
 {
   const s = base("Direct Routing vs Overlay Gateway – 상세");
-  s.addImage({ path: IMG("eks-hybrid-node-network.jpg"), x: 1.3, y: 1.35, w: 10.7, h: 6.02 * 0.94 });
+  framedImage(s, "eks-hybrid-node-network.jpg", 1.85, 1.6, 9.6);
 }
 
 {
@@ -585,7 +658,7 @@ section("04", "보안 / IAM", "노드 자격증명 · Access Entry · Pod 자격
     ["ssm:DeregisterManagedInstance (태그 조건)", "nodeadm uninstall 시 등록 해제"],
     ["eks-auth:AssumeRoleForPodIdentity (선택)", "Pod Identity Agent 사용 시"],
   ], { colW: [5.2, 7.13], fontSize: 13, rowH: 0.6 });
-  callout(s, "⚠️ 노드 Role 에 애플리케이션 권한(S3, DynamoDB 등)을 주지 말 것. 노드 자격증명은 호스트 파일에 있어 hostPath·특권 Pod 이 읽을 수 있음 → 앱 권한은 Pod Identity / IRSA", { y: 5.9, h: 0.85, color: C.red });
+  callout(s, "노드 Role 에 애플리케이션 권한(S3, DynamoDB 등)을 주지 말 것. 노드 자격증명은 호스트 파일에 있어 hostPath·특권 Pod 이 읽을 수 있음 → 앱 권한은 Pod Identity / IRSA", { y: 5.9, h: 0.85, color: C.red });
 }
 
 {
@@ -686,12 +759,7 @@ section("04", "보안 / IAM", "노드 자격증명 · Access Entry · Pod 자격
     ["노드 / 워크로드", ["CIS 기반 OS 하드닝, SELinux/AppArmor", "SSH 최소화 → Session Manager", "Pod Security Admission (restricted/baseline)", "KMS Secrets 봉투 암호화", "앱 권한은 Pod Identity / IRSA"]],
   ];
   cols.forEach(([t, items], i) => {
-    const x = 0.6 + i * 4.15;
-    s.addShape(pptx.ShapeType.rect, { x, y: 1.55, w: 3.95, h: 0.6, fill: { color: [C.navy2, C.teal, C.orange][i] }, line: { color: C.line } });
-    s.addText(t, { x, y: 1.55, w: 3.95, h: 0.6, fontFace: FONT, fontSize: 16, bold: true, color: C.white, align: "center" });
-    s.addText(items.map((it) => ({ text: it, options: { bullet: { code: "2713" }, paraSpaceAfter: 8 } })), {
-      x, y: 2.25, w: 3.95, h: 4.5, fontFace: FONT, fontSize: 13, color: C.text, valign: "top", fill: { color: C.gray }, margin: 8,
-    });
+    card(s, 0.5 + i * 4.18, 1.65, 3.97, 5.1, t, items, { color: [C.purple, C.teal, C.orange][i], fontSize: 13 });
   });
 }
 
@@ -738,11 +806,8 @@ section("05", "CNI 와 Cilium", "CNI 의 역할과 종류 → 하이브리드 �
     ["⑧", "관측성", "Hubble · flow logs", C.navy2],
   ];
   roles.forEach(([n, t, d, c], i) => {
-    const x = 0.6 + (i % 4) * 3.1, y = 1.6 + Math.floor(i / 4) * 2.0;
-    s.addShape(pptx.ShapeType.rect, { x, y, w: 2.9, h: 0.6, fill: { color: c }, line: { color: c } });
-    s.addText(`${n} ${t}`, { x, y, w: 2.9, h: 0.6, fontFace: FONT, fontSize: 15, bold: true, color: C.white, align: "center", valign: "middle" });
-    s.addShape(pptx.ShapeType.rect, { x, y: y + 0.6, w: 2.9, h: 1.1, fill: { color: C.gray }, line: { color: C.line } });
-    s.addText(d, { x: x + 0.1, y: y + 0.6, w: 2.7, h: 1.1, fontFace: FONT, fontSize: 12, color: C.text, align: "center", valign: "middle" });
+    const x = 0.5 + (i % 4) * 3.1, y = 1.65 + Math.floor(i / 4) * 1.95;
+    card(s, x, y, 2.93, 1.75, `${n} ${t}`, d, { color: c === C.orange ? C.orange : C.green, fontSize: 12, titleSize: 15 });
   });
   table(s, [
     ["플러그인 분류", "Main (인터페이스)", "IPAM", "Meta / Chained", "멀티 네트워크"],
@@ -856,7 +921,7 @@ section("05", "CNI 와 Cilium", "CNI 의 역할과 종류 → 하이브리드 �
     ["라우터 prefix 필터", "remotePodNetworks / LB 풀 대역만 허용 (0.0.0.0/0 광고 방지)"],
     ["ECMP (maximum-paths)", "같은 VIP 를 여러 노드가 광고할 때 분산"],
   ], { y: 3.3, colW: [3, 9.33], fontSize: 13, rowH: 0.6 });
-  s.addText("확인: cilium bgp peers · cilium bgp routes advertised ipv4 unicast", { x: 0.6, y: 6.4, w: 12, h: 0.4, fontFace: "Consolas", fontSize: 12, color: C.sub });
+  s.addText("확인: cilium bgp peers · cilium bgp routes advertised ipv4 unicast", { x: 0.6, y: 6.4, w: 12, h: 0.4, fontFace: MONO, fontSize: 12, color: C.sub });
 }
 
 {
@@ -914,7 +979,7 @@ section("06", "노드 수명주기", "nodeadm 으로 설치 · 조인 · 업그�
   const s = base("NodeConfig 예시");
   const code = (x, title, text) => {
     s.addText(title, { x, y: 1.5, w: 6, h: 0.4, fontFace: FONT, fontSize: 14, bold: true, color: C.navy });
-    s.addText(text, { x, y: 1.95, w: 6, h: 4.8, fontFace: "Consolas", fontSize: 11, color: "E6EDF3", fill: { color: "1E2530" }, valign: "top", margin: 10 });
+    s.addText(text, { x, y: 1.95, w: 6, h: 4.8, fontFace: MONO, fontSize: 11, color: "E6EDF3", fill: { color: "1E2530" }, valign: "top", margin: 10 });
   };
   code(0.5, "SSM", "apiVersion: node.eks.aws/v1alpha1\nkind: NodeConfig\nspec:\n  cluster:\n    name: my-cluster\n    region: ap-northeast-2\n  hybrid:\n    ssm:\n      activationCode: <CODE>\n      activationId: <ID>\n  kubelet:\n    flags:\n      - --node-labels=topology.kubernetes.io/zone=site-a\n      - --register-with-taints=dedicated=gpu:NoSchedule");
   code(6.83, "IAM Roles Anywhere", "apiVersion: node.eks.aws/v1alpha1\nkind: NodeConfig\nspec:\n  cluster:\n    name: my-cluster\n    region: ap-northeast-2\n  hybrid:\n    iamRolesAnywhere:\n      nodeName: factory-a-node-01  # = 인증서 CN\n      trustAnchorArn: arn:aws:rolesanywhere:...\n      profileArn: arn:aws:rolesanywhere:...\n      roleArn: arn:aws:iam::...:role/Hybrid...\n      certificatePath: /etc/iam/pki/server.pem\n      privateKeyPath: /etc/iam/pki/server.key");
@@ -994,7 +1059,7 @@ section("07", "운영", "애드온 · 관측성 · 스토리지 · 회선 단절
     ["큰 응답만 멈춤", "MTU / PMTUD 차단 → MSS clamping"],
     ["ALB 타깃 unhealthy", "Pod CIDR → TGW 라우트, 온프레미스 방화벽, LB 보안그룹"],
   ], { colW: [4.6, 7.73], fontSize: 12, rowH: 0.56 });
-  s.addText("sudo nodeadm debug -c file://nodeConfig.yaml   ·   kubectl -n kube-system exec ds/cilium -- cilium status --verbose", { x: 0.5, y: 6.55, w: 12.3, h: 0.35, fontFace: "Consolas", fontSize: 11, color: C.sub });
+  s.addText("sudo nodeadm debug -c file://nodeConfig.yaml   ·   kubectl -n kube-system exec ds/cilium -- cilium status --verbose", { x: 0.5, y: 6.55, w: 12.3, h: 0.35, fontFace: MONO, fontSize: 11, color: C.sub });
 }
 
 // =====================================================================
@@ -1011,12 +1076,12 @@ section("08", "도입 가이드", "추천 아키텍처 · 체크리스트 · 흔
     ["D", "다수 엣지 사이트", "사이트별 VPN / SD-WAN → TGW (Connect)\n사이트별 CIDR·레이블\n토폴로지 기반 트래픽", C.teal],
   ];
   arch.forEach(([n, t, d, c], i) => {
-    const x = 0.6 + (i % 2) * 6.2, y = 1.55 + Math.floor(i / 2) * 2.65;
-    s.addShape(pptx.ShapeType.rect, { x, y, w: 1.2, h: 2.4, fill: { color: c }, line: { color: c } });
-    s.addText(n, { x, y, w: 1.2, h: 2.4, fontFace: FONT, fontSize: 24, bold: true, color: C.white, align: "center", valign: "middle" });
-    s.addShape(pptx.ShapeType.rect, { x: x + 1.2, y, w: 4.8, h: 2.4, fill: { color: C.gray }, line: { color: C.line } });
-    s.addText(t, { x: x + 1.4, y: y + 0.1, w: 4.5, h: 0.5, fontFace: FONT, fontSize: 17, bold: true, color: C.navy });
-    s.addText(d, { x: x + 1.4, y: y + 0.65, w: 4.5, h: 1.65, fontFace: FONT, fontSize: 12, color: C.text, valign: "top" });
+    const x = 0.5 + (i % 2) * 6.27, y = 1.65 + Math.floor(i / 2) * 2.6;
+    s.addShape(pptx.ShapeType.roundRect, { x, y, w: 6.06, h: 2.35, rectRadius: 0.12, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: SHADOW });
+    s.addShape(pptx.ShapeType.ellipse, { x: x + 0.3, y: y + 0.35, w: 1.0, h: 1.0, fill: { color: c }, line: { color: c } });
+    s.addText(n, { x: x + 0.3, y: y + 0.35, w: 1.0, h: 1.0, fontFace: FONT, fontSize: 20, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
+    s.addText(t, { x: x + 1.55, y: y + 0.3, w: 4.3, h: 0.5, fontFace: FONT, fontSize: 18, bold: true, color: C.navy, margin: 0 });
+    s.addText(d, { x: x + 1.55, y: y + 0.85, w: 4.3, h: 1.35, fontFace: FONT, fontSize: 13, color: C.text, valign: "top", margin: 0 });
   });
 }
 
@@ -1028,12 +1093,7 @@ section("08", "도입 가이드", "추천 아키텍처 · 체크리스트 · 흔
     ["서버", ["지원 OS · 커널 버전", "NTP 시계 동기화", "swap off, 커널 모듈 / sysctl", "복제 VM 의 machine-id / hostname 중복 제거", "골든 이미지 + 자동화 (Packer / Ansible)", "레이블 / 테인트 표준"]],
   ];
   cols.forEach(([t, items], i) => {
-    const x = 0.6 + i * 4.15;
-    s.addShape(pptx.ShapeType.rect, { x, y: 1.55, w: 3.95, h: 0.6, fill: { color: [C.navy2, C.orange, C.teal][i] }, line: { color: C.line } });
-    s.addText(t, { x, y: 1.55, w: 3.95, h: 0.6, fontFace: FONT, fontSize: 16, bold: true, color: C.white, align: "center" });
-    s.addText(items.map((it) => ({ text: it, options: { bullet: { code: "2610" }, paraSpaceAfter: 7 } })), {
-      x, y: 2.25, w: 3.95, h: 4.6, fontFace: FONT, fontSize: 13, color: C.text, valign: "top", fill: { color: C.gray }, margin: 8,
-    });
+    card(s, 0.5 + i * 4.18, 1.65, 3.97, 5.1, t, items, { color: [C.teal, C.purple, C.orange][i], fontSize: 13 });
   });
 }
 
@@ -1061,17 +1121,25 @@ section("08", "도입 가이드", "추천 아키텍처 · 체크리스트 · 흔
 
 {
   const s = base("Best Practices");
-  bullets(s, [
-    "혼합 모드로 시작 – 시스템 컴포넌트는 클라우드 노드, 업무 워크로드는 하이브리드 노드",
-    "Pod CIDR 은 BGP 로 라우팅 가능하게 설계 – 장기적으로 제약이 가장 적음",
-    "CIDR 은 넉넉하게, 사내 IPAM 에 등록",
-    "골든 이미지 + 자동화(Packer / Ansible / Terraform)로 노드 조인을 반복 가능하게",
-    "레이블 / 테인트로 사이트·하드웨어 구분 (topology.kubernetes.io/zone, GPU taint)",
-    "PDB + drain 기반 패치 프로세스",
-    "회선 이중화 + 단절 시나리오 테스트 (Game Day)",
-    "애플리케이션 권한은 Pod Identity / IRSA, 노드 Role 은 최소 권한",
-    "관측성: 컨트롤 플레인 로그 + 노드/Pod 메트릭 + 회선 메트릭 (VPN 터널, DX)",
-  ], { fontSize: 16 });
+  const bp = [
+    ["혼합 모드로 시작", "시스템 컴포넌트는 클라우드 노드, 업무 워크로드는 하이브리드 노드"],
+    ["Pod CIDR 라우팅", "BGP 로 라우팅 가능하게 설계 – 장기적으로 제약이 가장 적음"],
+    ["넉넉한 CIDR", "노드 수 × 블록 크기로 산정, 사내 IPAM 에 등록"],
+    ["골든 이미지 + 자동화", "Packer / Ansible / Terraform 으로 노드 조인을 반복 가능하게"],
+    ["레이블 / 테인트", "사이트·하드웨어 구분 (topology.kubernetes.io/zone, GPU taint)"],
+    ["PDB + drain", "패치·업그레이드는 drain → 작업 → uncordon"],
+    ["회선 이중화", "DX + VPN, 단절 시나리오 테스트 (Game Day)"],
+    ["권한 분리", "앱 권한은 Pod Identity / IRSA, 노드 Role 은 최소 권한"],
+    ["관측성", "컨트롤 플레인 로그 + 노드/Pod 메트릭 + 회선 메트릭"],
+  ];
+  bp.forEach(([t, d], i) => {
+    const x = 0.5 + (i % 3) * 4.18, y = 1.6 + Math.floor(i / 3) * 1.75;
+    s.addShape(pptx.ShapeType.roundRect, { x, y, w: 3.97, h: 1.55, rectRadius: 0.12, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: SHADOW });
+    s.addShape(pptx.ShapeType.ellipse, { x: x + 0.25, y: y + 0.3, w: 0.55, h: 0.55, fill: { color: cur.accent }, line: { color: cur.accent } });
+    s.addText(String(i + 1), { x: x + 0.25, y: y + 0.3, w: 0.55, h: 0.55, fontFace: FONT, fontSize: 15, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
+    s.addText(t, { x: x + 1.0, y: y + 0.22, w: 2.8, h: 0.45, fontFace: FONT, fontSize: 15, bold: true, color: C.navy, valign: "middle", margin: 0 });
+    s.addText(d, { x: x + 1.0, y: y + 0.68, w: 2.8, h: 0.75, fontFace: FONT, fontSize: 12, color: C.text, valign: "top", margin: 0 });
+  });
 }
 
 {
@@ -1097,16 +1165,24 @@ section("08", "도입 가이드", "추천 아키텍처 · 체크리스트 · 흔
 {
   const s = pptx.addSlide();
   pageNo++;
-  s.background = { color: C.navy };
-  s.addText("참고 자료", { x: 0.8, y: 1.2, w: 11.7, h: 0.8, fontFace: FONT, fontSize: 32, bold: true, color: C.white });
-  s.addText([
-    { text: "EKS Hybrid Nodes 공식 문서 – docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html", options: { bullet: true, paraSpaceAfter: 10 } },
-    { text: "Configure CNI for hybrid nodes – docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html", options: { bullet: true, paraSpaceAfter: 10 } },
-    { text: "Cilium 문서 / 성능 벤치마크 – docs.cilium.io", options: { bullet: true, paraSpaceAfter: 10 } },
-    { text: "AWS Blog – Use your on-premises infrastructure in Amazon EKS clusters with Amazon EKS Hybrid Nodes", options: { bullet: true, paraSpaceAfter: 10 } },
-    { text: "이 저장소의 docs/ (01~12장) 와 workshop/ (Lab 00~08)", options: { bullet: true } },
-  ], { x: 0.8, y: 2.2, w: 11.7, h: 3.5, fontFace: FONT, fontSize: 16, color: "E6EDF3", valign: "top" });
-  s.addShape(pptx.ShapeType.rect, { x: 0, y: 6.6, w: 13.33, h: 0.08, fill: { color: C.orange }, line: { color: C.orange } });
+  s.background = { color: C.bg };
+  s.addShape(pptx.ShapeType.ellipse, { x: 10.3, y: -2.2, w: 5, h: 5, fill: { color: C.orange, transparency: 88 }, line: { color: C.orange, transparency: 100 } });
+  s.addShape(pptx.ShapeType.ellipse, { x: 11.6, y: 5.6, w: 3, h: 3, fill: { color: C.white, transparency: 100 }, line: { color: C.teal, width: 1.5, transparency: 40 } });
+  s.addText("Thank you", { x: 0.9, y: 1.3, w: 8, h: 1.0, fontFace: FONT, fontSize: 48, bold: true, color: C.white, margin: 0 });
+  s.addShape(pptx.ShapeType.rect, { x: 0.9, y: 2.4, w: 1.2, h: 0.08, fill: { color: C.orange }, line: { color: C.orange } });
+  s.addText("참고 자료", { x: 0.9, y: 2.75, w: 8, h: 0.5, fontFace: FONT, fontSize: 20, bold: true, color: C.orange, margin: 0 });
+  const refs = [
+    ["EKS Hybrid Nodes 공식 문서", "docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html"],
+    ["Configure CNI for hybrid nodes", "docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html"],
+    ["Cilium 문서 / 성능 벤치마크", "docs.cilium.io"],
+    ["AWS Blog", "Use your on-premises infrastructure in Amazon EKS clusters with Amazon EKS Hybrid Nodes"],
+    ["이 저장소", "docs/ (01~13장) · workshop/ (Lab 00~08)"],
+  ];
+  refs.forEach(([t, d], i) => {
+    const y = 3.4 + i * 0.62;
+    s.addText(t, { x: 0.9, y, w: 3.4, h: 0.5, fontFace: FONT, fontSize: 14, bold: true, color: C.white, valign: "middle", margin: 0 });
+    s.addText(d, { x: 4.3, y, w: 8.5, h: 0.5, fontFace: FONT, fontSize: 13, color: "AEB8C7", valign: "middle", margin: 0 });
+  });
 }
 
 pptx.writeFile({ fileName: OUT }).then((f) => console.log("written:", f, "slides:", pageNo));
