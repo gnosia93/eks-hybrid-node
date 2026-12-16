@@ -4,9 +4,8 @@
 
 ![](https://github.com/gnosia93/eks-hybrid-node/blob/main/images/eks-hybrid-node-network.jpg)
 
-### On-Premises BGP Design Note (eBGP vs. iBGP) ###
-* eBGP Reference: This diagram illustrates a standard eBGP design using distinct private ASNs per tier/rack for native loop prevention and ECMP load balancing.
-* Flexible Deployment (iBGP/OSPF): Assigning separate ASNs to every switch is not mandatory. Existing data centers using a single ASN (iBGP or OSPF) can keep their current network ASN and simply establish eBGP peering between ToR switches and EKS Hybrid Nodes (e.g., ASN 65100).
+* 왼쪽 (1. Direct Routing): 중간 라우터와 AWS TGW가 파드 대역(10.244.1.0/24)을 직접 알고 있으므로, 캡슐화나 게이트웨이 파드 없이 원본 파드 IP 그대로 클라우드와 양방향 직통 통신합니다.
+* 오른쪽 (2. Overlay Gateway): 중간 라우터에는 노드 IP만 등록하고, 온프레미스 CNI와 AWS VPC 내 Gateway 파드 간 VXLAN(UDP 8472) 터널로 파드 패킷을 감싸서 전달해 양방향 통신을 구현합니다.
 
 
 
