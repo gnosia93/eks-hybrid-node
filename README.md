@@ -2,7 +2,7 @@
 
 온프레미스·엣지 서버를 **AWS 관리형 EKS 컨트롤 플레인**에 워커 노드로 붙이는 **EKS Hybrid Nodes**의 아키텍처 설명자료와 실습 워크샵입니다.
 
-![](https://github.com/gnosia93/eks-hybrid-node/blob/main/images/eks-hybrid-node-network.jpg)
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/images/hybrid-network-1.jpg)
 
 * 왼쪽 (1. Direct Routing): 중간 라우터와 AWS TGW가 파드 대역(10.244.1.0/24)을 직접 알고 있으므로, 캡슐화나 게이트웨이 파드 없이 원본 파드 IP 그대로 클라우드와 양방향 직통 통신합니다. 클라우드(EC2) 노드 없이 온프레미스 단독 클러스터로도 완벽하게 구성할 수 있고, Cilium이나 Calico 등 원하는 CNI를 자유롭게 선택할 수 있으며, 물리 회선 대역폭만큼 성능이 그대로 나오고 네트워크 로그에서도 원본 파드 IP가 찍혀 장애 추적이 쉽다는 장점이 있습니다. 다만 사내 네트워크·보안 팀과 협의하여 라우팅 테이블(BGP/Static)에 파드 대역을 등록하고 방화벽 정책까지 파드 CIDR 단위로 오픈해야 하는 초기 인프라 작업이 필요합니다.
 
