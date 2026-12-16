@@ -2,7 +2,7 @@
 
 온프레미스·엣지 서버를 **AWS 관리형 EKS 컨트롤 플레인**에 워커 노드로 붙이는 **EKS Hybrid Nodes**의 아키텍처 설명자료와 실습 워크샵입니다.
 
-![](https://github.com/gnosia93/eks-hybrid-node/blob/main/hybrid-arch.jpg)
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/images/eks-hybrid-node-network.jpg)
 
 ### On-Premises BGP Design Note (eBGP vs. iBGP) ###
 * eBGP Reference: This diagram illustrates a standard eBGP design using distinct private ASNs per tier/rack for native loop prevention and ECMP load balancing.
