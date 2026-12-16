@@ -1,28 +1,60 @@
-// EKS Hybrid Nodes 설명자료 생성 스크립트
-// 사용법: cd pptx/build && npm install && node build.js
+// EKS Hybrid Nodes 설명자료 생성 스크립트 (구조화된 발표자료: 테마 + 레이아웃 + placeholder + 섹션)
+// 사용법: cd pptx/build && npm install && npm run build
+// 디자인·QA 가이드: .claude/skills/pptx/SKILL.md (anthropics/skills, Apache-2.0)
 const path = require("path");
 const PptxGenJS = require("pptxgenjs");
+const { applyTheme } = require(path.join(__dirname, "..", "..", ".claude", "skills", "pptx", "scripts", "apply_theme.js"));
 
 const IMG = (f) => path.join(__dirname, "..", "..", "images", f);
 const OUT = path.join(__dirname, "..", "EKS-Hybrid-Nodes.pptx");
 
-// ---------- 디자인 토큰 ----------
+// ---------- 테마: 색은 여기 한 곳에서만 바꾸면 덱 전체에 반영 ----------
+const FONT = "Apple SD Gothic Neo";
+const MONO = "Menlo";
+const THEME = {
+  name: "EKS Hybrid Nodes",
+  headFontFace: FONT,
+  bodyFontFace: FONT,
+  colors: {
+    dk1: "1A2233",     // 본문·제목 텍스트
+    lt1: "FFFFFF",     // 배경
+    dk2: "0E1726",     // 표지·섹션 어두운 배경
+    lt2: "F5F7FA",     // 연한 면
+    accent1: "FF9900", // AWS 오렌지 (주 강조)
+    accent2: "00A3A1", // 온프레미스 / 하이브리드 (청록)
+    accent3: "2F6FEB",
+    accent4: "7B61FF",
+    accent5: "1AAE6F",
+    accent6: "E5487A",
+    hlink: "2F6FEB",
+    folHlink: "7B61FF",
+  },
+};
+
+const pptx = new PptxGenJS();
+pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 in
+pptx.title = "Amazon EKS Hybrid Nodes";
+pptx.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
+
+const SC = pptx.SchemeColor;
+// 테마에 없는 중립색만 hex 로 둔다
 const C = {
-  bg: "0E1726",      // 표지·섹션 배경
-  navy: "1A2233",    // 제목 / 진한 텍스트
-  navy2: "3B4A63",   // 다이어그램 기본 박스
-  orange: "FF9900",
-  teal: "00A3A1",
-  blue: "2F6FEB",
-  green: "1AAE6F",
+  bg: SC.text2,
+  navy: SC.text1,
+  text: SC.text1,
+  white: SC.background1,
+  gray: SC.background2,
+  orange: SC.accent1,
+  teal: SC.accent2,
+  blue: SC.accent3,
+  purple: SC.accent4,
+  green: SC.accent5,
+  pink: SC.accent6,
+  navy2: "3B4A63",
   red: "E5484D",
-  purple: "7B61FF",
-  pink: "E5487A",
-  gray: "F5F7FA",    // 카드 / 연한 박스
   line: "E3E8EF",
-  text: "2A3342",
   sub: "6B778C",
-  white: "FFFFFF",
+  muted: "AEB8C7",
 };
 // 장별 강조색
 const ACCENT = { "01": C.orange, "02": C.blue, "03": C.teal, "04": C.purple, "05": C.green, "06": C.pink, "07": C.blue, "08": C.orange };
@@ -30,38 +62,83 @@ const SECTION_NAME = {
   "01": "개요", "02": "아키텍처", "03": "네트워크 설계", "04": "보안 / IAM",
   "05": "CNI 와 Cilium", "06": "노드 수명주기", "07": "운영", "08": "도입 가이드",
 };
-const FONT = "Apple SD Gothic Neo";
-const MONO = "Menlo";
-const SHADOW = { type: "outer", color: "1A2233", opacity: 0.1, blur: 6, offset: 1.5, angle: 90 };
+// pptxgenjs 는 옵션 객체를 제자리에서 바꾸므로 그림자는 매번 새로 만든다 (색은 hex 만 가능)
+const shadow = () => ({ type: "outer", color: THEME.colors.dk1, opacity: 0.1, blur: 6, offset: 1.5, angle: 90 });
 
-const pptx = new PptxGenJS();
-pptx.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 in
-pptx.title = "Amazon EKS Hybrid Nodes";
-pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
+// ---------- 레이아웃 (defineSlideMaster = 레이아웃 1개) ----------
+const FOOTER = () => ({ text: { text: "Amazon EKS Hybrid Nodes", options: { x: 0.5, y: 7.03, w: 6, h: 0.3, fontSize: 9, color: C.sub, margin: 0 } } });
+const SLIDE_NO = () => ({ x: 12.2, y: 7.03, w: 0.63, h: 0.3, fontSize: 10, bold: true, color: C.sub, align: "right", margin: 0 });
+const PH = (name, type, o) => ({ placeholder: { options: { name, type, margin: 0, align: "left", ...o }, text: "" } });
+const PH_TITLE = () => PH("title", "title", { x: 0.5, y: 0.3, w: 10.2, h: 0.8, fontSize: 32, bold: true, color: C.navy, valign: "middle" });
+const PH_CHAPTER = () => PH("chapter", "body", { x: 10.8, y: 0.45, w: 2.03, h: 0.4, fontSize: 11, color: C.sub, align: "right", valign: "middle" });
+
+pptx.defineSlideMaster({
+  title: "Title",
+  background: { color: THEME.colors.dk2 },
+  objects: [
+    PH("title", "title", { x: 0.9, y: 2.15, w: 8.5, h: 1.8, fontSize: 48, bold: true, color: C.white, valign: "top" }),
+    PH("subtitle", "body", { x: 0.9, y: 4.05, w: 8.5, h: 0.5, fontSize: 20, color: "D5DCE6", valign: "middle" }),
+  ],
+});
+pptx.defineSlideMaster({
+  title: "Section",
+  background: { color: THEME.colors.dk2 },
+  objects: [
+    PH("number", "body", { x: 0.82, y: 2.05, w: 4, h: 1.6, fontSize: 96, bold: true, color: C.white, valign: "top" }),
+    PH("title", "title", { x: 0.9, y: 4.0, w: 9, h: 0.9, fontSize: 40, bold: true, color: C.white, valign: "top" }),
+    PH("body", "body", { x: 0.9, y: 4.95, w: 9, h: 0.6, fontSize: 16, color: C.muted, valign: "top" }),
+  ],
+});
+pptx.defineSlideMaster({
+  title: "Title Only",
+  background: { color: THEME.colors.lt1 },
+  objects: [PH_TITLE(), PH_CHAPTER(), FOOTER()],
+  slideNumber: SLIDE_NO(),
+});
+pptx.defineSlideMaster({
+  title: "Title and Subtitle",
+  background: { color: THEME.colors.lt1 },
+  objects: [
+    PH_TITLE(), PH_CHAPTER(),
+    PH("subtitle", "body", { x: 0.5, y: 1.05, w: 12.33, h: 0.4, fontSize: 14, color: C.sub, valign: "middle" }),
+    FOOTER(),
+  ],
+  slideNumber: SLIDE_NO(),
+});
+pptx.defineSlideMaster({
+  title: "Closing",
+  background: { color: THEME.colors.dk2 },
+  objects: [PH("title", "title", { x: 0.9, y: 1.3, w: 8, h: 1.0, fontSize: 48, bold: true, color: C.white, valign: "middle" })],
+});
 
 let pageNo = 0;
 let cur = { num: "", accent: C.orange };
+let curSection = "표지";
+let objN = 0;
 
-// ---------- 공통 헬퍼 ----------
-function base(title, subtitle) {
-  const s = pptx.addSlide();
+// 슬라이드 생성 + 공통 규칙 (isTextBox, objectName, 그림자 복사)
+function newSlide(masterName) {
+  const s = pptx.addSlide({ masterName, sectionTitle: curSection });
   pageNo++;
-  const a = cur.accent;
-  s.background = { color: C.white };
-  // 제목 영역
-  s.addShape(pptx.ShapeType.rect, { x: 0.5, y: 0.42, w: 0.08, h: 0.48, fill: { color: a }, line: { color: a } });
-  s.addText(title, { x: 0.72, y: 0.3, w: 9.6, h: 0.72, fontFace: FONT, fontSize: 26, bold: true, color: C.navy, valign: "middle", margin: 0 });
-  if (subtitle) s.addText(subtitle, { x: 0.72, y: 0.95, w: 12, h: 0.38, fontFace: FONT, fontSize: 13, color: C.sub, valign: "middle", margin: 0 });
+  const name = (kind, o) => o.objectName || `${kind} ${++objN}`;
+  const addText = s.addText.bind(s), addShape = s.addShape.bind(s), addTable = s.addTable.bind(s), addImage = s.addImage.bind(s);
+  s.addText = (t, o = {}) => addText(t, o.placeholder ? o : { isTextBox: true, ...o, objectName: name("Text", o) });
+  s.addShape = (type, o = {}) => addShape(type, { ...o, ...(o.shadow ? { shadow: { ...o.shadow } } : {}), objectName: name("Shape", o) });
+  s.addTable = (rows, o = {}) => addTable(rows, { ...o, objectName: name("Table", o) });
+  s.addImage = (o = {}) => addImage({ ...o, objectName: name("Image", o) });
+  return s;
+}
+
+function base(title, subtitle) {
+  const s = newSlide(subtitle ? "Title and Subtitle" : "Title Only");
+  s.addText(title, { placeholder: "title" });
+  if (subtitle) s.addText(subtitle, { placeholder: "subtitle" });
   if (cur.num) {
     s.addText([
-      { text: cur.num + "  ", options: { bold: true, color: a } },
-      { text: SECTION_NAME[cur.num], options: { color: C.sub } },
-    ], { x: 9.8, y: 0.42, w: 3.03, h: 0.4, fontFace: FONT, fontSize: 11, align: "right", margin: 0 });
+      { text: cur.num + "  ", options: { bold: true, color: cur.accent } },
+      { text: SECTION_NAME[cur.num] },
+    ], { placeholder: "chapter" });
   }
-  // 푸터
-  s.addShape(pptx.ShapeType.line, { x: 0.5, y: 6.98, w: 12.33, h: 0, line: { color: C.line, width: 0.75 } });
-  s.addText("Amazon EKS Hybrid Nodes", { x: 0.5, y: 7.03, w: 6, h: 0.3, fontFace: FONT, fontSize: 9, color: C.sub, margin: 0 });
-  s.addText(String(pageNo), { x: 12.2, y: 7.03, w: 0.63, h: 0.3, fontFace: FONT, fontSize: 10, bold: true, color: a, align: "right", margin: 0 });
   return s;
 }
 
@@ -73,40 +150,40 @@ function decoCircles(s, color) {
 
 function section(num, title, desc) {
   cur = { num, accent: ACCENT[num] || C.orange };
+  curSection = `${num} ${SECTION_NAME[num]}`;
+  pptx.addSection({ title: curSection });
   const a = cur.accent;
-  const s = pptx.addSlide();
-  pageNo++;
-  s.background = { color: C.bg };
+  const s = newSlide("Section");
   decoCircles(s, a);
-  s.addText("CHAPTER", { x: 0.9, y: 1.7, w: 4, h: 0.4, fontFace: FONT, fontSize: 14, bold: true, color: a, charSpacing: 4, margin: 0 });
-  s.addText(num, { x: 0.82, y: 2.05, w: 4, h: 1.6, fontFace: FONT, fontSize: 96, bold: true, color: C.white, margin: 0 });
-  s.addShape(pptx.ShapeType.rect, { x: 0.9, y: 3.85, w: 1.2, h: 0.08, fill: { color: a }, line: { color: a } });
-  s.addText(title, { x: 0.9, y: 4.1, w: 9, h: 0.9, fontFace: FONT, fontSize: 38, bold: true, color: C.white, margin: 0 });
-  if (desc) s.addText(desc, { x: 0.9, y: 5.0, w: 9, h: 0.6, fontFace: FONT, fontSize: 16, color: "AEB8C7", margin: 0 });
+  s.addText("CHAPTER", { x: 0.9, y: 1.7, w: 4, h: 0.4, fontSize: 14, bold: true, color: a, charSpacing: 4, margin: 0 });
+  s.addText(num, { placeholder: "number" });
+  s.addText(title, { placeholder: "title" });
+  if (desc) s.addText(desc, { placeholder: "body" });
   return s;
 }
 
 // items: string | [string, level]
 function bullets(s, items, o = {}) {
-  const arr = items.map((it) => {
+  const fs = Math.max(o.fontSize || 16, 14);
+  const arr = items.map((it, i) => {
     const [t, lv] = Array.isArray(it) ? it : [it, 0];
     return {
       text: t,
       options: {
-        bullet: lv === 0 ? { code: "25CF", indent: 16 } : { code: "2013", indent: 16 },
+        bullet: lv === 0 ? { indent: 16 } : { code: "2013", indent: 16 },
         indentLevel: lv,
-        fontSize: (o.fontSize || 16) - lv * 2,
+        fontSize: fs - lv * 2,
         color: lv === 0 ? C.text : C.sub,
         paraSpaceAfter: 8,
+        breakLine: i < items.length - 1,
       },
     };
   });
-  s.addText(arr, { x: o.x ?? 0.6, y: o.y ?? 1.55, w: o.w ?? 12.1, h: o.h ?? 5.3, fontFace: FONT, valign: "top", margin: 4 });
+  s.addText(arr, { x: o.x ?? 0.5, y: o.y ?? 1.6, w: o.w ?? 12.33, h: o.h ?? 5.25, valign: "top", margin: 0 });
 }
 
 function table(s, rows, o = {}) {
-  const fs = o.fontSize || 12;
-  const a = cur.accent;
+  const fs = Math.max(o.fontSize || 13, 12);
   const none = { type: "none" };
   const hline = { type: "solid", pt: 0.75, color: C.line };
   const data = rows.map((r, i) =>
@@ -114,34 +191,32 @@ function table(s, rows, o = {}) {
       text: String(cell),
       options:
         i === 0
-          ? { bold: true, color: C.white, fill: { color: C.navy }, fontSize: fs, align: "center",
-              border: [none, none, { type: "solid", pt: 2.5, color: a }, none] }
-          : { color: j === 0 ? C.navy : C.text, bold: j === 0 && !o.plainFirst, fill: { color: i % 2 === 0 ? C.gray : C.white }, fontSize: fs,
-              border: [none, none, hline, none] },
+          ? { bold: true, color: C.white, fill: { color: C.navy }, fontSize: fs, align: "center", border: [none, none, none, none] }
+          : { color: C.text, bold: j === 0, fill: { color: i % 2 === 0 ? C.gray : C.white }, fontSize: fs, border: [none, none, hline, none] },
     }))
   );
   s.addTable(data, {
     x: o.x ?? 0.5,
-    y: o.y ?? 1.55,
+    y: o.y ?? 1.6,
     w: o.w ?? 12.33,
     colW: o.colW,
-    fontFace: FONT,
     valign: "middle",
     margin: [0.05, 0.1, 0.05, 0.1],
     rowH: o.rowH,
   });
 }
 
+// 다이어그램 박스 (레이블은 가운데 정렬)
 function box(s, x, y, w, h, text, fill = C.gray, o = {}) {
   const light = fill === C.gray || fill === C.white;
   s.addShape(pptx.ShapeType.roundRect, {
     x, y, w, h, rectRadius: 0.1,
     fill: { color: light ? C.white : fill },
     line: { color: o.line || (light ? C.line : fill), width: 1 },
-    shadow: SHADOW,
+    shadow: shadow(),
   });
   s.addText(text, {
-    x, y, w, h, fontFace: FONT, fontSize: o.fontSize || 12, bold: !!o.bold,
+    x, y, w, h, fontSize: Math.max(o.fontSize || 12, 11), bold: !!o.bold,
     color: o.color || (light ? C.text : C.white),
     align: "center", valign: o.valign || "middle", margin: 4,
   });
@@ -151,7 +226,7 @@ function group(s, x, y, w, h, label, color = C.navy2) {
   s.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.12, fill: { color, transparency: 94 }, line: { color, width: 1, transparency: 40 } });
   const lw = Math.min(w - 0.3, 0.35 + label.length * 0.13);
   s.addShape(pptx.ShapeType.roundRect, { x: x + 0.15, y: y - 0.17, w: lw, h: 0.34, rectRadius: 0.17, fill: { color }, line: { color } });
-  s.addText(label, { x: x + 0.15, y: y - 0.17, w: lw, h: 0.34, fontFace: FONT, fontSize: 11, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
+  s.addText(label, { x: x + 0.15, y: y - 0.17, w: lw, h: 0.34, fontSize: 11, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
 }
 
 function arrow(s, x1, y1, x2, y2, label, o = {}) {
@@ -164,37 +239,35 @@ function arrow(s, x1, y1, x2, y2, label, o = {}) {
   if (label) {
     s.addText(label, {
       x: (x1 + x2) / 2 - 1.5 + (o.dx || 0), y: (y1 + y2) / 2 - 0.35 + (o.dy || 0), w: 3, h: 0.3,
-      fontFace: FONT, fontSize: 10, bold: true, color: o.color || C.navy2, align: "center",
+      fontSize: 10, bold: true, color: o.color || C.navy2, align: "center",
     });
   }
 }
 
+// 강조 상자: 연한 배경 + 원형 아이콘
 function callout(s, text, o = {}) {
   const y = o.y ?? 6.25, h = o.h ?? 0.65;
   const col = o.color || cur.accent;
   s.addShape(pptx.ShapeType.roundRect, { x: 0.5, y, w: 12.33, h, rectRadius: 0.1, fill: { color: col, transparency: 90 }, line: { color: col, transparency: 60, width: 1 } });
   const d = 0.36;
   s.addShape(pptx.ShapeType.ellipse, { x: 0.72, y: y + (h - d) / 2, w: d, h: d, fill: { color: col }, line: { color: col } });
-  s.addText(o.icon || "!", { x: 0.72, y: y + (h - d) / 2, w: d, h: d, fontFace: FONT, fontSize: 13, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
-  s.addText(text, { x: 1.25, y, w: 11.4, h, fontFace: FONT, fontSize: o.fontSize || 13, color: C.navy, valign: "middle", margin: 0 });
+  s.addText(o.icon || "!", { x: 0.72, y: y + (h - d) / 2, w: d, h: d, fontSize: 13, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
+  s.addText(text, { x: 1.25, y, w: 11.4, h, fontSize: Math.max(o.fontSize || 14, 13), color: C.navy, valign: "middle", margin: 0 });
 }
 
-// 카드: 흰 배경 + 그림자 + 상단 강조선
+// 카드: 흰 배경 + 그림자 + 색 원 아이콘(번호) – 덱 전체의 반복 모티프
 function card(s, x, y, w, h, title, body, o = {}) {
   const col = o.color || cur.accent;
-  s.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.12, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: SHADOW });
-  s.addShape(pptx.ShapeType.rect, { x: x + 0.25, y, w: 0.9, h: 0.07, fill: { color: col }, line: { color: col } });
-  let ty = y + 0.25;
-  if (o.num) {
-    s.addText(o.num, { x: x + 0.25, y: ty, w: w - 0.5, h: 0.5, fontFace: FONT, fontSize: 22, bold: true, color: col, margin: 0 });
-    ty += 0.5;
-  }
-  s.addText(title, { x: x + 0.25, y: ty, w: w - 0.5, h: 0.5, fontFace: FONT, fontSize: o.titleSize || 17, bold: true, color: C.navy, valign: "middle", margin: 0 });
+  s.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.12, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: shadow() });
+  const d = 0.5;
+  s.addShape(pptx.ShapeType.ellipse, { x: x + 0.25, y: y + 0.25, w: d, h: d, fill: { color: col }, line: { color: col } });
+  s.addText(o.num || "✓", { x: x + 0.25, y: y + 0.25, w: d, h: d, fontSize: 13, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
+  s.addText(title, { x: x + 0.9, y: y + 0.25, w: w - 1.1, h: d, fontSize: o.titleSize || 17, bold: true, color: C.navy, valign: "middle", margin: 0 });
   if (body) {
     const items = Array.isArray(body) ? body : null;
     s.addText(
-      items ? items.map((t) => ({ text: t, options: { bullet: { code: "25CF", indent: 13 }, paraSpaceAfter: 6 } })) : body,
-      { x: x + 0.25, y: ty + 0.55, w: w - 0.5, h: h - (ty - y) - 0.7, fontFace: FONT, fontSize: o.fontSize || 13, color: C.text, valign: "top", margin: 0 }
+      items ? items.map((t, i) => ({ text: t, options: { bullet: { indent: 13 }, paraSpaceAfter: 6, breakLine: i < items.length - 1 } })) : body,
+      { x: x + 0.25, y: y + 0.95, w: w - 0.5, h: h - 1.1, fontSize: Math.max(o.fontSize || 14, 13), color: C.text, valign: "top", margin: 0 }
     );
   }
 }
@@ -202,8 +275,8 @@ function card(s, x, y, w, h, title, body, o = {}) {
 // 이미지 프레임
 function framedImage(s, file, x, y, w) {
   const h = w * (756 / 1344);
-  s.addShape(pptx.ShapeType.roundRect, { x: x - 0.08, y: y - 0.08, w: w + 0.16, h: h + 0.16, rectRadius: 0.1, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: SHADOW });
-  s.addImage({ path: IMG(file), x, y, w, h });
+  s.addShape(pptx.ShapeType.roundRect, { x: x - 0.08, y: y - 0.08, w: w + 0.16, h: h + 0.16, rectRadius: 0.1, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: shadow() });
+  s.addImage({ path: IMG(file), x, y, w, h, altText: file });
 }
 
 function notes(s, t) { s.addNotes(t); }
@@ -211,26 +284,27 @@ function notes(s, t) { s.addNotes(t); }
 // =====================================================================
 // 표지
 // =====================================================================
+pptx.addSection({ title: curSection });
 {
-  const s = pptx.addSlide();
-  pageNo++;
-  s.background = { color: C.bg };
+  const s = newSlide("Title");
   decoCircles(s, C.orange);
   s.addShape(pptx.ShapeType.ellipse, { x: 7.6, y: 2.2, w: 2.4, h: 2.4, fill: { color: C.teal, transparency: 80 }, line: { color: C.teal, transparency: 100 } });
   s.addShape(pptx.ShapeType.roundRect, { x: 0.9, y: 1.55, w: 3.3, h: 0.42, rectRadius: 0.21, fill: { color: C.orange, transparency: 80 }, line: { color: C.orange } });
-  s.addText("AWS · Kubernetes · Hybrid Cloud", { x: 0.9, y: 1.55, w: 3.3, h: 0.42, fontFace: FONT, fontSize: 12, bold: true, color: C.orange, align: "center", valign: "middle", margin: 0 });
-  s.addText("Amazon EKS", { x: 0.9, y: 2.2, w: 9, h: 0.9, fontFace: FONT, fontSize: 48, bold: true, color: C.white, margin: 0 });
-  s.addText("Hybrid Nodes", { x: 0.9, y: 3.0, w: 9, h: 0.9, fontFace: FONT, fontSize: 48, bold: true, color: C.orange, margin: 0 });
-  s.addText("온프레미스·엣지 서버를 관리형 EKS 컨트롤 플레인에 붙이는 방법", { x: 0.9, y: 4.05, w: 9, h: 0.5, fontFace: FONT, fontSize: 20, color: "D5DCE6", margin: 0 });
+  s.addText("AWS · Kubernetes · Hybrid Cloud", { x: 0.9, y: 1.55, w: 3.3, h: 0.42, fontSize: 12, bold: true, color: C.orange, align: "center", valign: "middle", margin: 0 });
+  s.addText([
+    { text: "Amazon EKS", options: { breakLine: true } },
+    { text: "Hybrid Nodes", options: { color: C.orange } },
+  ], { placeholder: "title" });
+  s.addText("온프레미스·엣지 서버를 관리형 EKS 컨트롤 플레인에 붙이는 방법", { placeholder: "subtitle" });
   const tags = ["아키텍처", "네트워크", "보안 / IAM", "CNI · Cilium", "운영", "도입 가이드"];
   let tx = 0.9;
   tags.forEach((t) => {
     const w = 0.5 + [...t].reduce((n, ch) => n + (/[가-힣]/.test(ch) ? 0.19 : 0.095), 0);
-    s.addShape(pptx.ShapeType.roundRect, { x: tx, y: 4.9, w, h: 0.4, rectRadius: 0.2, fill: { color: C.white, transparency: 92 }, line: { color: "AEB8C7", transparency: 50 } });
-    s.addText(t, { x: tx, y: 4.9, w, h: 0.4, fontFace: FONT, fontSize: 12, color: C.white, align: "center", valign: "middle", margin: 0 });
+    s.addShape(pptx.ShapeType.roundRect, { x: tx, y: 4.9, w, h: 0.4, rectRadius: 0.2, fill: { color: C.white, transparency: 92 }, line: { color: C.muted, transparency: 50 } });
+    s.addText(t, { x: tx, y: 4.9, w, h: 0.4, fontSize: 12, color: C.white, align: "center", valign: "middle", margin: 0 });
     tx += w + 0.15;
   });
-  s.addText("※ 지원 OS·K8s·Cilium 버전과 애드온 호환성은 바뀔 수 있으므로 도입 전에 AWS 공식 문서를 확인하세요.", { x: 0.9, y: 6.6, w: 11, h: 0.4, fontFace: FONT, fontSize: 11, color: "7F8CA0", margin: 0 });
+  s.addText("※ 지원 OS·K8s·Cilium 버전과 애드온 호환성은 바뀔 수 있으므로 도입 전에 AWS 공식 문서를 확인하세요.", { x: 0.9, y: 6.6, w: 11, h: 0.4, fontSize: 11, color: "7F8CA0", margin: 0 });
 }
 
 // 목차
@@ -247,8 +321,8 @@ function notes(s, t) { s.addNotes(t); }
     ["08", "도입 가이드", "추천 아키텍처, 체크리스트, 흔한 실수, 워크샵"],
   ];
   items.forEach(([n, t, d], i) => {
-    const x = 0.5 + (i % 4) * 3.13, y = 1.65 + Math.floor(i / 4) * 2.6;
-    card(s, x, y, 2.93, 2.35, t, d, { num: n, color: ACCENT[n], titleSize: 18, fontSize: 12 });
+    const x = 0.5 + (i % 4) * 3.13, y = 1.6 + Math.floor(i / 4) * 2.65;
+    card(s, x, y, 2.93, 2.35, t, d, { num: n, color: ACCENT[n], titleSize: 18, fontSize: 13 });
   });
 }
 
@@ -364,7 +438,7 @@ section("02", "아키텍처", "전체 구조 · 책임 분담 · 조인 흐름 �
   box(s, 8.3, 3.05, 4.3, 1.5, "Hybrid Node 1\nkubelet · containerd · kube-proxy · Cilium\nPods 10.85.0.0/25", C.teal, { fontSize: 11 });
   box(s, 8.3, 4.8, 4.3, 1.5, "Hybrid Node 2\nkubelet · containerd · kube-proxy · Cilium\nPods 10.85.0.128/25", C.teal, { fontSize: 11 });
   arrow(s, 6.45, 5.6, 8.3, 2.35, "VPN / DX", { both: true, width: 2.5, color: C.purple, dx: 0.4 });
-  s.addText("Remote Node Network 10.80.0.0/16", { x: 8.3, y: 6.35, w: 4.3, h: 0.35, fontFace: FONT, fontSize: 10, color: C.teal, align: "center" });
+  s.addText("Remote Node Network 10.80.0.0/16", { x: 8.3, y: 6.35, w: 4.3, h: 0.35, fontSize: 10, color: C.teal, align: "center" });
   notes(s, "컨트롤 플레인은 AWS 관리 계정에 있고, 고객 VPC 의 클러스터 ENI 를 통해 고객 네트워크와 통신한다. 하이브리드 노드는 VPC 밖이므로 VPN/DX → TGW → VPC 경로가 필요하다.");
 }
 
@@ -388,7 +462,7 @@ section("02", "아키텍처", "전체 구조 · 책임 분담 · 조인 흐름 �
   const s = base("책임 분담 (Shared Responsibility)");
   const col = (x, title, color, items) => {
     s.addShape(pptx.ShapeType.rect, { x, y: 1.5, w: 5.9, h: 0.6, fill: { color }, line: { color } });
-    s.addText(title, { x, y: 1.5, w: 5.9, h: 0.6, fontFace: FONT, fontSize: 18, bold: true, color: C.white, align: "center" });
+    s.addText(title, { x, y: 1.5, w: 5.9, h: 0.6, fontSize: 18, bold: true, color: C.white, align: "center" });
     items.forEach((t, i) => box(s, x, 2.25 + i * 0.62, 5.9, 0.52, t, C.gray, { fontSize: 13 }));
   };
   col(0.6, "AWS 책임", C.orange, [
@@ -423,9 +497,9 @@ section("02", "아키텍처", "전체 구조 · 책임 분담 · 조인 흐름 �
   steps.forEach(([n, t, d, c], i) => {
     const x = 0.5 + i * 1.79;
     s.addShape(pptx.ShapeType.ellipse, { x: x + 0.55, y: 1.6, w: 0.6, h: 0.6, fill: { color: c }, line: { color: c } });
-    s.addText(n, { x: x + 0.55, y: 1.6, w: 0.6, h: 0.6, fontFace: FONT, fontSize: 14, bold: true, color: C.white, align: "center", valign: "middle" });
+    s.addText(n, { x: x + 0.55, y: 1.6, w: 0.6, h: 0.6, fontSize: 14, bold: true, color: C.white, align: "center", valign: "middle" });
     box(s, x, 2.4, 1.7, 0.8, t, c, { bold: true, fontSize: 12 });
-    s.addText(d, { x, y: 3.3, w: 1.7, h: 1.4, fontFace: FONT, fontSize: 10, color: C.sub, align: "center", valign: "top" });
+    s.addText(d, { x, y: 3.3, w: 1.7, h: 1.4, fontSize: 10, color: C.sub, align: "center", valign: "top" });
     if (i < steps.length - 1) arrow(s, x + 1.7, 2.8, x + 1.79, 2.8);
   });
   table(s, [
@@ -475,12 +549,12 @@ section("02", "아키텍처", "전체 구조 · 책임 분담 · 조인 흐름 �
 {
   const s = base("배포 패턴");
   const pat = [
-    ["A. 하이브리드 전용", "모든 워크로드가 온프레미스\n클라우드 노드 없음\n\nCoreDNS·웹훅도 하이브리드에서 실행\n→ Pod CIDR 라우팅이 사실상 필수", C.navy2],
-    ["B. 혼합 모드 ★ 권장 시작점", "클라우드 노드: CoreDNS 일부, 웹훅,\nAWS LBC, 모니터링 등 시스템 컴포넌트\n\n하이브리드 노드: 업무 워크로드\n→ Pod CIDR 라우팅이 없어도 운영 가능", C.orange],
-    ["C. 엣지 다중 사이트", "한 클러스터에 여러 사이트(공장/매장)\n\n사이트별 레이블\ntopology.kubernetes.io/zone=site-a\n+ 토폴로지 기반 스케줄링·트래픽 분산\n사이트별 CIDR 모두 등록", C.teal],
+    ["하이브리드 전용", "모든 워크로드가 온프레미스\n클라우드 노드 없음\n\nCoreDNS·웹훅도 하이브리드에서 실행\n→ Pod CIDR 라우팅이 사실상 필수", C.navy2],
+    ["혼합 모드 ★ 권장 시작점", "클라우드 노드: CoreDNS 일부, 웹훅,\nAWS LBC, 모니터링 등 시스템 컴포넌트\n\n하이브리드 노드: 업무 워크로드\n→ Pod CIDR 라우팅이 없어도 운영 가능", C.orange],
+    ["엣지 다중 사이트", "한 클러스터에 여러 사이트(공장/매장)\n\n사이트별 레이블\ntopology.kubernetes.io/zone=site-a\n+ 토폴로지 기반 스케줄링·트래픽 분산\n사이트별 CIDR 모두 등록", C.teal],
   ];
   pat.forEach(([t, d, c], i) => {
-    card(s, 0.5 + i * 4.18, 1.65, 3.97, 5.1, t, d, { color: c, fontSize: 14, titleSize: 17 });
+    card(s, 0.5 + i * 4.18, 1.65, 3.97, 5.1, t, d, { num: "ABC"[i], color: c, fontSize: 14, titleSize: 17 });
   });
 }
 
@@ -626,7 +700,7 @@ section("04", "보안 / IAM", "노드 자격증명 · Access Entry · Pod 자격
   q.forEach(([n, t, a, c], i) => {
     const y = 1.6 + i * 1.75;
     s.addShape(pptx.ShapeType.ellipse, { x: 0.6, y: y + 0.2, w: 1.0, h: 1.0, fill: { color: c }, line: { color: c } });
-    s.addText(n, { x: 0.6, y: y + 0.2, w: 1.0, h: 1.0, fontFace: FONT, fontSize: 26, bold: true, color: C.white, align: "center", valign: "middle" });
+    s.addText(n, { x: 0.6, y: y + 0.2, w: 1.0, h: 1.0, fontSize: 26, bold: true, color: C.white, align: "center", valign: "middle" });
     box(s, 1.9, y, 5.6, 1.4, t, C.gray, { fontSize: 15 });
     arrow(s, 7.5, y + 0.7, 8.3, y + 0.7);
     box(s, 8.3, y, 4.4, 1.4, a, c, { fontSize: 15, bold: true });
@@ -704,7 +778,7 @@ section("04", "보안 / IAM", "노드 자격증명 · Access Entry · Pod 자격
   arrow(s, 3.0, 2.6, 3.9, 2.6, "① SA 토큰", { dy: -0.05 });
   arrow(s, 6.7, 2.6, 7.6, 2.6, "② Assume...", { dy: -0.05 });
   arrow(s, 10.0, 2.6, 10.6, 2.6);
-  s.addText("②는 노드 자격증명(Hybrid Role)으로 서명", { x: 5.6, y: 3.3, w: 4, h: 0.3, fontFace: FONT, fontSize: 10, color: C.sub, align: "center" });
+  s.addText("②는 노드 자격증명(Hybrid Role)으로 서명", { x: 5.6, y: 3.3, w: 4, h: 0.3, fontSize: 10, color: C.sub, align: "center" });
   bullets(s, [
     "Pod Identity Association: (클러스터, namespace, ServiceAccount) → IAM Role 매핑을 EKS API 로 관리",
     "Role 신뢰 정책 Principal = pods.eks.amazonaws.com → 클러스터와 무관하게 재사용 가능",
@@ -781,7 +855,7 @@ section("05", "CNI 와 Cilium", "CNI 의 역할과 종류 → 하이브리드 �
   st.forEach(([t, d, c], i) => {
     const x = 0.5 + i * 2.1;
     box(s, x, 1.7, 1.85, 0.75, t, c, { bold: true, fontSize: 12 });
-    s.addText(d, { x, y: 2.5, w: 1.85, h: 0.8, fontFace: FONT, fontSize: 11, color: C.sub, align: "center", valign: "top" });
+    s.addText(d, { x, y: 2.5, w: 1.85, h: 0.8, fontSize: 11, color: C.sub, align: "center", valign: "top" });
     if (i < st.length - 1) arrow(s, x + 1.85, 2.07, x + 2.1, 2.07);
   });
   table(s, [
@@ -807,7 +881,7 @@ section("05", "CNI 와 Cilium", "CNI 의 역할과 종류 → 하이브리드 �
   ];
   roles.forEach(([n, t, d, c], i) => {
     const x = 0.5 + (i % 4) * 3.1, y = 1.65 + Math.floor(i / 4) * 1.95;
-    card(s, x, y, 2.93, 1.75, `${n} ${t}`, d, { color: c === C.orange ? C.orange : C.green, fontSize: 12, titleSize: 15 });
+    card(s, x, y, 2.93, 1.75, t, d, { num: n,  color: c === C.orange ? C.orange : C.green, fontSize: 12, titleSize: 15 });
   });
   table(s, [
     ["플러그인 분류", "Main (인터페이스)", "IPAM", "Meta / Chained", "멀티 네트워크"],
@@ -938,7 +1012,7 @@ section("05", "CNI 와 Cilium", "CNI 의 역할과 종류 → 하이브리드 �
     ["1500", "1450", "약 3.3%"],
     ["9000 (점보)", "8950", "약 0.6%"],
   ], { y: 4.95, w: 6, colW: [2, 2, 2], fontSize: 12, rowH: 0.4 });
-  s.addText("하이브리드 ↔ 클라우드 트래픽은 대부분 VPN/DX 회선이 병목.\nCNI 튜닝 효과는 온프레미스 노드 간 트래픽(GPU 노드 간 데이터 이동)에서 주로 나타남.\n\n출처: Cilium Docs – CNI Performance Benchmark / Tuning Guide", { x: 6.9, y: 4.95, w: 5.9, h: 1.8, fontFace: FONT, fontSize: 12, color: C.text, valign: "top" });
+  s.addText("하이브리드 ↔ 클라우드 트래픽은 대부분 VPN/DX 회선이 병목.\nCNI 튜닝 효과는 온프레미스 노드 간 트래픽(GPU 노드 간 데이터 이동)에서 주로 나타남.\n\n출처: Cilium Docs – CNI Performance Benchmark / Tuning Guide", { x: 6.9, y: 4.95, w: 5.9, h: 1.8, fontSize: 12, color: C.text, valign: "top" });
 }
 
 {
@@ -978,7 +1052,7 @@ section("06", "노드 수명주기", "nodeadm 으로 설치 · 조인 · 업그�
 {
   const s = base("NodeConfig 예시");
   const code = (x, title, text) => {
-    s.addText(title, { x, y: 1.5, w: 6, h: 0.4, fontFace: FONT, fontSize: 14, bold: true, color: C.navy });
+    s.addText(title, { x, y: 1.5, w: 6, h: 0.4, fontSize: 14, bold: true, color: C.navy });
     s.addText(text, { x, y: 1.95, w: 6, h: 4.8, fontFace: MONO, fontSize: 11, color: "E6EDF3", fill: { color: "1E2530" }, valign: "top", margin: 10 });
   };
   code(0.5, "SSM", "apiVersion: node.eks.aws/v1alpha1\nkind: NodeConfig\nspec:\n  cluster:\n    name: my-cluster\n    region: ap-northeast-2\n  hybrid:\n    ssm:\n      activationCode: <CODE>\n      activationId: <ID>\n  kubelet:\n    flags:\n      - --node-labels=topology.kubernetes.io/zone=site-a\n      - --register-with-taints=dedicated=gpu:NoSchedule");
@@ -993,7 +1067,7 @@ section("06", "노드 수명주기", "nodeadm 으로 설치 · 조인 · 업그�
     box(s, x, 1.6, 1.85, 1.0, t, i === 3 ? C.green : C.navy2, { fontSize: 11 });
     if (i < st.length - 1) arrow(s, x + 1.85, 2.1, x + 2.1, 2.1);
   });
-  s.addText("Upgraded → uncordon → Ready   /   Cordoned → nodeadm uninstall + kubectl delete node → Removed", { x: 0.5, y: 2.75, w: 12.3, h: 0.4, fontFace: FONT, fontSize: 12, color: C.sub, align: "center" });
+  s.addText("Upgraded → uncordon → Ready   /   Cordoned → nodeadm uninstall + kubectl delete node → Removed", { x: 0.5, y: 2.75, w: 12.3, h: 0.4, fontSize: 12, color: C.sub, align: "center" });
   table(s, [
     ["전략", "방법", "장단점"],
     ["인플레이스", "drain → nodeadm upgrade → uncordon", "추가 하드웨어 불필요 / 롤백 번거로움"],
@@ -1077,11 +1151,11 @@ section("08", "도입 가이드", "추천 아키텍처 · 체크리스트 · 흔
   ];
   arch.forEach(([n, t, d, c], i) => {
     const x = 0.5 + (i % 2) * 6.27, y = 1.65 + Math.floor(i / 2) * 2.6;
-    s.addShape(pptx.ShapeType.roundRect, { x, y, w: 6.06, h: 2.35, rectRadius: 0.12, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: SHADOW });
+    s.addShape(pptx.ShapeType.roundRect, { x, y, w: 6.06, h: 2.35, rectRadius: 0.12, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: shadow() });
     s.addShape(pptx.ShapeType.ellipse, { x: x + 0.3, y: y + 0.35, w: 1.0, h: 1.0, fill: { color: c }, line: { color: c } });
-    s.addText(n, { x: x + 0.3, y: y + 0.35, w: 1.0, h: 1.0, fontFace: FONT, fontSize: 20, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
-    s.addText(t, { x: x + 1.55, y: y + 0.3, w: 4.3, h: 0.5, fontFace: FONT, fontSize: 18, bold: true, color: C.navy, margin: 0 });
-    s.addText(d, { x: x + 1.55, y: y + 0.85, w: 4.3, h: 1.35, fontFace: FONT, fontSize: 13, color: C.text, valign: "top", margin: 0 });
+    s.addText(n, { x: x + 0.3, y: y + 0.35, w: 1.0, h: 1.0, fontSize: 20, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
+    s.addText(t, { x: x + 1.55, y: y + 0.3, w: 4.3, h: 0.5, fontSize: 18, bold: true, color: C.navy, margin: 0 });
+    s.addText(d, { x: x + 1.55, y: y + 0.85, w: 4.3, h: 1.35, fontSize: 13, color: C.text, valign: "top", margin: 0 });
   });
 }
 
@@ -1114,8 +1188,8 @@ section("08", "도입 가이드", "추천 아키텍처 · 체크리스트 · 흔
   top.forEach((t, i) => {
     const x = 0.6 + Math.floor(i / 5) * 6.2, y = 1.55 + (i % 5) * 1.05;
     s.addShape(pptx.ShapeType.ellipse, { x, y: y + 0.12, w: 0.65, h: 0.65, fill: { color: i < 5 ? C.red : C.orange }, line: { color: C.white } });
-    s.addText(String(i + 1), { x, y: y + 0.12, w: 0.65, h: 0.65, fontFace: FONT, fontSize: 16, bold: true, color: C.white, align: "center", valign: "middle" });
-    s.addText(t, { x: x + 0.8, y, w: 5.2, h: 0.9, fontFace: FONT, fontSize: 14, color: C.text, valign: "middle" });
+    s.addText(String(i + 1), { x, y: y + 0.12, w: 0.65, h: 0.65, fontSize: 16, bold: true, color: C.white, align: "center", valign: "middle" });
+    s.addText(t, { x: x + 0.8, y, w: 5.2, h: 0.9, fontSize: 14, color: C.text, valign: "middle" });
   });
 }
 
@@ -1134,11 +1208,11 @@ section("08", "도입 가이드", "추천 아키텍처 · 체크리스트 · 흔
   ];
   bp.forEach(([t, d], i) => {
     const x = 0.5 + (i % 3) * 4.18, y = 1.6 + Math.floor(i / 3) * 1.75;
-    s.addShape(pptx.ShapeType.roundRect, { x, y, w: 3.97, h: 1.55, rectRadius: 0.12, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: SHADOW });
+    s.addShape(pptx.ShapeType.roundRect, { x, y, w: 3.97, h: 1.55, rectRadius: 0.12, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: shadow() });
     s.addShape(pptx.ShapeType.ellipse, { x: x + 0.25, y: y + 0.3, w: 0.55, h: 0.55, fill: { color: cur.accent }, line: { color: cur.accent } });
-    s.addText(String(i + 1), { x: x + 0.25, y: y + 0.3, w: 0.55, h: 0.55, fontFace: FONT, fontSize: 15, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
-    s.addText(t, { x: x + 1.0, y: y + 0.22, w: 2.8, h: 0.45, fontFace: FONT, fontSize: 15, bold: true, color: C.navy, valign: "middle", margin: 0 });
-    s.addText(d, { x: x + 1.0, y: y + 0.68, w: 2.8, h: 0.75, fontFace: FONT, fontSize: 12, color: C.text, valign: "top", margin: 0 });
+    s.addText(String(i + 1), { x: x + 0.25, y: y + 0.3, w: 0.55, h: 0.55, fontSize: 15, bold: true, color: C.white, align: "center", valign: "middle", margin: 0 });
+    s.addText(t, { x: x + 1.0, y: y + 0.22, w: 2.8, h: 0.45, fontSize: 15, bold: true, color: C.navy, valign: "middle", margin: 0 });
+    s.addText(d, { x: x + 1.0, y: y + 0.68, w: 2.8, h: 0.75, fontSize: 12, color: C.text, valign: "top", margin: 0 });
   });
 }
 
@@ -1157,20 +1231,19 @@ section("08", "도입 가이드", "추천 아키텍처 · 체크리스트 · 흔
   arrow(s, 7.7, 3.1, 8.2, 3.1, "", { both: true });
   table(s, [
     ["Lab", "00 사전 준비", "01 Terraform 배포", "02 자격증명", "03 노드 조인", "04 Cilium", "05 워크로드", "06 ALB", "07 Day-2", "08 정리"],
-  ], { y: 5.25, fontSize: 11, colW: [0.7, 1.25, 1.5, 1.2, 1.2, 1.1, 1.2, 1.0, 1.1, 1.08] });
-  s.addText("※ 워크샵은 EC2 를 하이브리드 노드로 쓰는 학습용 구성이며, 프로덕션 지원 구성이 아닙니다.", { x: 0.5, y: 6.2, w: 12.3, h: 0.4, fontFace: FONT, fontSize: 12, color: C.sub });
+  ], { y: 5.25, fontSize: 11, colW: [0.8, 1.25, 1.9, 1.25, 1.25, 1.15, 1.25, 1.05, 1.2, 1.23] });
+  s.addText("※ 워크샵은 EC2 를 하이브리드 노드로 쓰는 학습용 구성이며, 프로덕션 지원 구성이 아닙니다.", { x: 0.5, y: 6.2, w: 12.3, h: 0.4, fontSize: 12, color: C.sub });
 }
 
 // 마무리
+pptx.addSection({ title: "마무리" });
+curSection = "마무리";
 {
-  const s = pptx.addSlide();
-  pageNo++;
-  s.background = { color: C.bg };
+  const s = newSlide("Closing");
   s.addShape(pptx.ShapeType.ellipse, { x: 10.3, y: -2.2, w: 5, h: 5, fill: { color: C.orange, transparency: 88 }, line: { color: C.orange, transparency: 100 } });
   s.addShape(pptx.ShapeType.ellipse, { x: 11.6, y: 5.6, w: 3, h: 3, fill: { color: C.white, transparency: 100 }, line: { color: C.teal, width: 1.5, transparency: 40 } });
-  s.addText("Thank you", { x: 0.9, y: 1.3, w: 8, h: 1.0, fontFace: FONT, fontSize: 48, bold: true, color: C.white, margin: 0 });
-  s.addShape(pptx.ShapeType.rect, { x: 0.9, y: 2.4, w: 1.2, h: 0.08, fill: { color: C.orange }, line: { color: C.orange } });
-  s.addText("참고 자료", { x: 0.9, y: 2.75, w: 8, h: 0.5, fontFace: FONT, fontSize: 20, bold: true, color: C.orange, margin: 0 });
+  s.addText("Thank you", { placeholder: "title" });
+  s.addText("참고 자료", { x: 0.9, y: 2.75, w: 8, h: 0.5, fontSize: 20, bold: true, color: C.orange, margin: 0 });
   const refs = [
     ["EKS Hybrid Nodes 공식 문서", "docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html"],
     ["Configure CNI for hybrid nodes", "docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html"],
@@ -1180,9 +1253,28 @@ section("08", "도입 가이드", "추천 아키텍처 · 체크리스트 · 흔
   ];
   refs.forEach(([t, d], i) => {
     const y = 3.4 + i * 0.62;
-    s.addText(t, { x: 0.9, y, w: 3.4, h: 0.5, fontFace: FONT, fontSize: 14, bold: true, color: C.white, valign: "middle", margin: 0 });
-    s.addText(d, { x: 4.3, y, w: 8.5, h: 0.5, fontFace: FONT, fontSize: 13, color: "AEB8C7", valign: "middle", margin: 0 });
+    s.addText(t, { x: 0.9, y, w: 3.4, h: 0.5, fontSize: 14, bold: true, color: C.white, valign: "middle", margin: 0 });
+    s.addText(d, { x: 4.3, y, w: 8.5, h: 0.5, fontSize: 14, color: C.muted, valign: "middle", margin: 0 });
   });
 }
 
-pptx.writeFile({ fileName: OUT }).then((f) => console.log("written:", f, "slides:", pageNo));
+// pptxgenjs 는 테마의 동아시아(ea) 글꼴을 비워 두므로 한글이 대체 글꼴(명조 등)로 보인다 → 테마에 직접 기록
+async function setEastAsianFont(file, font) {
+  const fs = require("fs");
+  const JSZip = require(require.resolve("jszip", { paths: [require.resolve("pptxgenjs")] }));
+  const zip = await JSZip.loadAsync(fs.readFileSync(file));
+  const p = "ppt/theme/theme1.xml";
+  const xml = (await zip.file(p).async("string")).replace(/<a:ea typeface=""\s*\/>/g, `<a:ea typeface="${font}"/>`);
+  zip.file(p, xml);
+  // 파일 항목만 새 ZIP 으로 옮긴다 (폴더 항목이 있으면 일부 클라우드 서비스에서 열리지 않음)
+  const out = new JSZip();
+  for (const [n, f] of Object.entries(zip.files)) if (!f.dir) out.file(n, await f.async("nodebuffer"), { createFolders: false });
+  fs.writeFileSync(file, await out.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
+}
+
+(async () => {
+  await pptx.writeFile({ fileName: OUT });
+  await applyTheme(OUT, THEME);
+  await setEastAsianFont(OUT, FONT);
+  console.log("written:", OUT, "slides:", pageNo);
+})().catch((e) => { console.error(e); process.exit(1); });
