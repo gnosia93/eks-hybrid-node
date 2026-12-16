@@ -59,3 +59,4 @@ AWS 계정 하나로 **가상 온프레미스(VPC) + Transit Gateway** 를 만�
 ## 🔗 참고 자료
 
 - [Use your on-premises infrastructure in Amazon EKS clusters with Amazon EKS Hybrid Nodes (AWS Blog)](https://aws.amazon.com/ko/blogs/aws/use-your-on-premises-infrastructure-in-amazon-eks-clusters-with-amazon-eks-hybrid-nodes)
+- https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-overview.html
