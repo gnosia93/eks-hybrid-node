@@ -1,4 +1,4 @@
-# Amazon EKS Hybrid Nodes – 설명자료 & 핸즈온 워크샵
+# Amazon EKS Hybrid Nodes
 
 온프레미스·엣지 서버를 **AWS 관리형 EKS 컨트롤 플레인**에 워커 노드로 붙이는 **EKS Hybrid Nodes**의 아키텍처 설명자료와 실습 워크샵입니다.
 
