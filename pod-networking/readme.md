@@ -100,6 +100,9 @@
 > * 3번 Cilium 의 "커널 스택 우회 (최저 지연)" 는 과장입니다. `iptables`/netfilter 체인은 우회하지만 TCP/IP 스택은 통과합니다.
 
 
+### NodePort ###
+
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/images/k8s-nodeport.jpg)
 
 
 
