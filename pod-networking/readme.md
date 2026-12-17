@@ -31,7 +31,17 @@
 * **Custom Networking (커스텀 네트워킹):** 노드용 서브넷과 파드용 보조 CIDR 서브넷을 분리하여, 파드가 별도의 넓은 IP 대역(예: `100.64.0.0/16`)을 쓰도록 구성할 수 있습니다.
 
 ![](images/eks-ip-2.jpg)
+
+> **그림 검토 메모**
+> * 왼쪽 "ENI 3개 × 9개 + **호스트 2개**" 의 `+2` 는 호스트가 아니라 노드 IP 를 쓰는 **hostNetwork 파드**(`aws-node`, `kube-proxy`) 몫입니다.
+> * 오른쪽 "새 파드 생성 시 EC2 API 호출 없음 → 0.1초 이내" 와 하단 "기본 모드: ENI 추가 시 EC2 API 지연" 대비는 과장입니다. 기본 모드도 Warm Pool 에서 즉시 배정하고, Prefix 모드도 확보한 블록을 다 쓰면 EC2 API 를 호출합니다.
+
 ![](images/eks-ip.jpg)
+
+> **그림 검토 메모**
+> * 오른쪽 Custom Networking 에서 Pod A/B/C 가 **노드 서브넷(10.0.1.0/24)에도** 그려져 있으나, 커스텀 네트워킹에서는 파드가 Primary ENI(eth0) IP 를 쓰지 않습니다. 파드는 보조 서브넷(100.64.x.x)에만 있어야 맞습니다.
+> * 왼쪽 접두사 예시 `10.0.1.0/28` 은 서브넷 앞쪽 AWS 예약 IP(.0~.3)를 포함해 실제로는 할당될 수 없습니다. `10.0.1.32/28` 등이 맞습니다.
+
 
 
 ### ④ 내장 eBPF 기반 네트워크 정책 (Network Policy)
@@ -39,6 +49,10 @@
 
 
 ![](images/eBPF-Network-Policy.jpg)
+
+> **그림 검토 메모**
+> * 상단 YAML 예시 글자가 깨져 있습니다 ("apiNarzion" → `apiVersion`, "pedSalestor" → `podSelector`).
+
 
 ---
 
@@ -66,9 +80,25 @@
  
 ![](images/image_785b51.jpg)
 
+> **그림 검토 메모**
+> * 왼쪽에서 `kube-proxy (iptables)` 상자가 패킷 경로 안에 그려져 있으나, kube-proxy 는 iptables 규칙을 **작성만** 하고 패킷을 직접 처리하지 않습니다. "iptables 규칙 (kube-proxy 가 작성)" 이 정확합니다.
+> * "~50% CPU Savings", "~30-60% Latency Reduction", "10,000+ Services with Zero CPU Degradation", "Sub-millisecond Rule Updates" 는 출처가 없는 수치입니다.
+> * "Kernel Stack Bypass" 는 과장입니다. 소켓 LB 는 `connect()` 시점에 서비스 주소를 변환해 `iptables` 체인을 건너뛰지만, TCP/IP 스택은 그대로 통과합니다.
+
+
 ![](images/image_e7252191.jpg)
 
+> **그림 검토 메모**
+> * 오른쪽 "CPU 자원 ~50% 절감", "대규모 서비스(10,000+)에서도 지연 제로", "첫 패킷부터 병목 제로" 는 출처가 없거나 과장된 표현입니다.
+> * 하단 "규칙 갱신 시 CPU 스파이크" 는 kube-proxy 1.28+ 의 부분 동기화(변경분만 반영)로 많이 줄었습니다.
+
+
 ![](images/image_485486ac.jpg)
+
+> **그림 검토 메모**
+> * 글자 깨짐: "병목 없음 직접 없신", "후속 페킷" → 후속 패킷, "괸측성" → 관측성, "외안 정책" → 보안 정책.
+> * 3번 Cilium 의 "커널 스택 우회 (최저 지연)" 는 과장입니다. `iptables`/netfilter 체인은 우회하지만 TCP/IP 스택은 통과합니다.
+> * 2번 nftables 의 "EKS 1.33+ 정식 지원" 은 EKS kube-proxy 애드온의 `nftables` 모드 지원 여부를 AWS 문서에서 확인하지 못했습니다 (적용 전 확인 필요).
 
 
 
