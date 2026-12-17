@@ -62,10 +62,6 @@ AWS 계정 하나로 **가상 온프레미스(VPC) + Transit Gateway** 를 만�
 | 09 | (선택) Pod 네트워크 라우팅 4가지 방식 비교: BGP(FRRouting) · Static · VXLAN gateway · 라우팅 안 함 |
 | 08 | 정리 |
 
-## ⚠️ 참고
-
-- 내용은 작성 시점 기준이며, 지원 OS·K8s 버전·Cilium 버전·애드온 호환성은 변경될 수 있습니다. 실제 도입 전에는 [공식 문서](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html)를 확인하세요.
-- 워크샵은 EC2 를 하이브리드 노드로 사용합니다. 이것은 **학습용**이며 프로덕션 지원 구성이 아닙니다.
 
 ## 🔗 참고 자료
 
