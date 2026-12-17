@@ -1,16 +1,5 @@
-# AI 분산 학습 및 클라우드 네이티브 네트워킹(BGP, Cilium, AWS EKS CNI) 정리 가이드
+# 클라우드 네이티브 네트워킹(BGP, Cilium, AWS EKS CNI) 정리 가이드
 
----
-
-## 1. Microsoft DeepSpeed (딥러닝 분산 훈련 프레임워크)
-
-마이크로소프트(Microsoft)가 개발한 **DeepSpeed**는 초거대 AI(LLM 등) 모델을 더 적은 GPU 자원으로 빠르고 효율적으로 학습시키기 위해 설계된 오픈소스 딥러닝 분산 훈련 최적화 라이브러리입니다.
-
-### 핵심 기능
-* **ZeRO (Zero Redundancy Optimizer):** 모델의 파라미터, 그래디언트, 옵티마이저 상태를 여러 GPU에 분산 저장하여 메모리 중복을 제거합니다. 이를 통해 단일 GPU 메모리를 초과하는 거대 모델도 학습할 수 있습니다.
-* **3D 병렬화 (3D Parallelism):** 데이터 병렬화, 파이프라인 병렬화, 텐서 병렬화를 결합해 수천 개의 GPU 환경에서도 확장성과 학습 속도를 극대화합니다.
-* **ZeRO-Offload & ZeRO-Infinity:** GPU 메모리가 부족할 때 CPU 메모리나 NVMe SSD로 데이터를 넘겨(오프로드) 학습을 이어갈 수 있게 돕습니다.
-* **추론 최적화 (DeepSpeed-Inference):** 학습뿐만 아니라 거대 모델을 실제 서비스에 배포해 추론할 때도 지연 시간을 줄이고 처리량을 높여줍니다.
 
 ---
 
