@@ -80,3 +80,49 @@ PoC는 "라우팅 안 함"과 Site-to-Site VPN 조합으로 BGP 없이 시작할
 - [Configure webhooks for hybrid nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-webhooks.html)
 - [Create a cluster with hybrid nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cluster-create.html)
 - [Cilium firewall rules](https://docs.cilium.io/en/stable/operations/system_requirements/#firewall-rules)
+
+
+# EKS Hybrid Nodes: pod CIDR 라우팅 안 함 구성의 통신 범위
+
+## 요약
+
+- "라우팅 안 함"은 pod CIDR를 온프렘과 VPC에서 라우팅하지 않는다는 뜻이다. node CIDR 라우팅은 어느 구성에서든 필수다.
+- 판단 기준은 목적지다. 목적지가 node IP인 연결은 동작한다. 밖에서 pod IP로 먼저 여는 연결만 막힌다.
+
+## 통신별 동작
+
+| 통신 | 목적지 | pod CIDR 라우팅 안 할 때 |
+|---|---|---|
+| kubelet → API server (TCP 443) | EKS ENI | 동작 |
+| API server → kubelet (TCP 10250): logs, exec, port-forward | node IP | 동작 |
+| pod → VPC·외부 | VPC 등 | 동작 (출발지가 node IP로 바뀜) |
+| API server → webhook pod, metrics-server pod | pod IP | 안 됨. EC2 노드로 옮기거나 gateway 사용 |
+| EC2 노드의 pod → 하이브리드 pod | pod IP | 안 됨. gateway 또는 pod CIDR 라우팅 필요 |
+| ALB·NLB(IP 타깃), AMP → 하이브리드 pod | pod IP | 안 됨. gateway 또는 pod CIDR 라우팅 필요 |
+
+## 참고
+
+- `kubectl port-forward`도 동작한다. API server는 node IP의 kubelet까지만 연결하고, 그다음 kubelet이 같은 노드 안에서 pod로 연결한다.
+- 막히는 통신에는 세 가지 대안이 있다.
+  - webhook과 metrics-server를 EC2 노드에서 실행한다 (혼합 구성).
+  - Hybrid Nodes gateway를 쓴다.
+  - pod CIDR를 라우팅한다 (Cilium BGP 등).
+
+## 관련 메모
+
+- **Node-level masquerade:** 이 구성에서는 masquerade가 반드시 켜져 있어야 한다 (Cilium 기본값). masquerade는 pod가 먼저 연 연결의 응답만 돌아오게 해 준다. 밖에서 pod IP로 들어오는 연결은 masquerade를 켜도 여전히 막힌다.
+- **API server → kubelet (TCP 10250):** 연결은 API server가 연다. 출발지는 고객 VPC 클러스터 서브넷에 있는 EKS ENI다. 그래서 온프렘 방화벽에서 인바운드 10250을 허용해야 한다.
+- **metrics-server를 EC2 노드로 옮길 때:** metrics-server가 kubelet 10250에 접속하는 출발지가 EC2 노드(pod) 서브넷으로 바뀐다. 온프렘 방화벽에 이 대역도 허용해야 한다.
+- **Hybrid Nodes gateway:** gateway를 쓰면 온프렘에서 pod CIDR를 라우팅하지 않아도 VPC에서 pod에 닿는다. 대신 node CIDR와 gateway 노드 사이의 UDP 8472 트래픽이 DX/VPN을 지나간다. 이 VXLAN 터널은 암호화되지 않으므로 DX MACsec이나 VPN 위에서 쓴다.
+
+## 용어 주의
+
+- 문서와 고객 자료에는 "라우팅 안 함" 대신 "pod CIDR 라우팅 안 함"이라고 쓴다. 그냥 "라우팅 안 함"이라고 쓰면 노드 통신까지 막히는 구성으로 오해할 수 있다.
+
+## 출처
+
+- [Prepare networking for hybrid nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-networking.html)
+- [Configure webhooks for hybrid nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-webhooks.html)
+- [Configure CNI for hybrid nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)
+- [Amazon EKS Hybrid Nodes gateway](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-overview.html)
+
