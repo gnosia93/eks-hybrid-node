@@ -57,10 +57,25 @@ PoC는 "라우팅 안 함"과 Site-to-Site VPN 조합으로 BGP 없이 시작할
 | 온프렘 → AWS·인터넷 | TCP 443 | node → hybrid-assets.eks.amazonaws.com, EKS·ECR, OS 패키지 저장소 | 노드 설치·업그레이드, 이미지 pull | 설치는 OS 이미지 빌드 때 1회로 끝낼 수 있음 |
 | 노드 ↔ 노드 | UDP 8472 | node CIDR 내부 | Cilium VXLAN | 필수 |
 | 노드 ↔ 노드 | TCP 4240, ICMP 8/0 | node CIDR 내부 | cilium-health | 권장 |
-| 노드 ↔ 라우터 | TCP 179 | node CIDR ↔ 온프렘 라우터 | Cilium BGP | BGP를 쓸 때 |
+| 노드 → 라우터 | TCP 179 | node CIDR → 온프렘 라우터 | Cilium BGP | BGP를 쓸 때 |
 
 - 위 표는 Private 엔드포인트 기준입니다. Hybrid Nodes 클러스터는 Public 또는 Private 중 하나만 쓸 수 있습니다. 둘 다 켜면 VPC 밖의 하이브리드 노드가 엔드포인트를 퍼블릭 IP로 해석하기 때문입니다. Public을 고르면 노드 → 퍼블릭 엔드포인트 TCP 443(인터넷·프록시 경유)이 추가됩니다.
 - IRSA(STS), Pod Identity(EKS Auth), 앱 포트, CoreDNS 위치에 따른 53번 같은 나머지 항목은 AWS 문서의 표를 그대로 쓰면 됩니다.
+
+> [!IMPORTANT]
+> **Cilium BGP TCP 179: 누가 서버인가**
+>
+> Cilium BGP 기본 설정에서는 온프렘 라우터가 서버(TCP 179에서 대기)이고, 하이브리드 노드가 클라이언트(연결 시작)입니다. Cilium BGP Control Plane은 기본적으로 listening 포트 없이 라우터 인스턴스를 띄웁니다. 그래서 설정된 peer로 연결을 시작만 하고, 들어오는 연결은 받지 않습니다. ([Cilium BGP Control Plane Resources](https://docs.cilium.io/en/stable/network/bgp-control-plane/bgp-control-plane-configuration/))
+>
+> 일반 BGP였다면 서버가 정해져 있지 않습니다. 양쪽 모두 179에서 대기하면서 서로 연결을 시도할 수 있고, 두 연결이 겹치면 하나만 남깁니다. Cilium은 179에서 대기하지 않으므로, 연결을 여는 쪽이 항상 노드로 고정됩니다.
+>
+> 방화벽과 라우터 설정은 이렇게 하면 됩니다.
+>
+> - **방화벽 룰:** 출발지 node CIDR(임시 포트) → 목적지 라우터 IP, TCP 179 한 방향이면 됩니다. stateful 방화벽이라면 라우터 → 노드:179 역방향 룰은 필요 없습니다. 상태를 추적하지 않는 ACL이라면 응답 트래픽(라우터:179 → 노드 임시 포트)을 따로 허용해야 합니다.
+> - **라우터 설정:** 라우터는 passive나 dynamic neighbor로 설정하는 게 좋습니다. dynamic neighbor는 node CIDR를 listen range로 등록하는 방식이며, Cisco·Arista에서는 `bgp listen range`, Juniper에서는 `allow`가 해당 기능입니다. 이렇게 하면 노드가 늘어도 라우터에 노드별 neighbor를 추가하지 않아도 됩니다. 라우터가 노드 쪽으로 쓸데없이 연결을 시도하지도 않습니다. 네트워크팀이 BGP 운영 부담을 걱정할 때 내세울 수 있는 근거입니다.
+
+
+
 
 ## 진행 방식
 
