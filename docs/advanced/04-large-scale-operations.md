@@ -82,7 +82,7 @@
 
 ## A4.6 운영 자동화 – 사이트가 늘면 필수
 
-- **GitOps**(Argo CD, Flux): 클러스터·사이트별 설정을 Git 으로 관리하고 차이를 자동 감지
+- **[GitOps**(Argo CD, Flux)](https://wikidocs.net/298486): 클러스터·사이트별 설정을 Git 으로 관리하고 차이를 자동 감지
 - **노드 조인 자동화**: OS 이미지 + NodeConfig 템플릿 + 자격증명(SSM 활성화 코드 / 인증서) 배포 자동화
 - **정책 일괄 적용**: NetworkPolicy·Pod Security 기준을 모든 클러스터에 동일하게
 - **인벤토리**: 노드별 사이트·랙·PodCIDR·OS·nodeadm 버전을 한 곳에서 조회
