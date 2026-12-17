@@ -341,7 +341,7 @@ section("01", "개요", "EKS Hybrid Nodes 가 무엇이고, 어떤 문제를 해
   box(s, 7.8, 3.1, 4.6, 0.9, "Hybrid Node 2 – VMware VM", C.teal);
   box(s, 7.8, 4.2, 4.6, 0.9, "Hybrid Node N – 엣지 서버", C.teal);
   arrow(s, 5.5, 2.85, 7.8, 2.85, "VPN / Direct Connect", { both: true });
-  callout(s, "re:Invent 2024 GA · Kubernetes 1.31 이상 · 컨트롤 플레인은 AWS가, 하드웨어·OS·네트워크는 고객이 관리", { y: 6.15 });
+  callout(s, "re:Invent 2024 GA · K8s 버전은 EKS 지원 버전과 동일 · 컨트롤 플레인은 AWS가, 하드웨어·OS·네트워크는 고객이 관리", { y: 6.15 });
   notes(s, "핵심: 컨트롤 플레인은 리전에 있고, 워커 노드만 고객 DC 에 있다. 그래서 리전과의 상시 연결이 전제다.");
 }
 
@@ -406,7 +406,7 @@ section("01", "개요", "EKS Hybrid Nodes 가 무엇이고, 어떤 문제를 해
   const s = base("지원 범위 요약", "작성 시점 기준 – 반드시 최신 문서 확인");
   table(s, [
     ["항목", "내용"],
-    ["Kubernetes 버전", "1.31 이상"],
+    ["Kubernetes 버전", "Amazon EKS 지원 버전과 동일 (표준·확장 지원 포함)"],
     ["OS", "Amazon Linux 2023(온프레미스 VM), Ubuntu 20.04/22.04/24.04, RHEL 8/9, Bottlerocket(VMware)"],
     ["아키텍처", "x86_64, ARM64"],
     ["자격증명", "SSM 하이브리드 활성화, IAM Roles Anywhere"],
@@ -589,7 +589,7 @@ section("03", "네트워크 설계", "Hybrid Nodes 도입에서 가장 많은 �
     ["서드파티 SD-WAN", "EC2 기반 어플라이언스, TGW Connect", "기존 SD-WAN 표준이 있는 경우"],
   ], { colW: [3, 5.5, 3.83], fontSize: 14, rowH: 0.62 });
   bullets(s, [
-    "AWS 권장 최소 요건: 대역폭 100 Mbps 이상, 왕복 지연 200 ms 이하",
+    "AWS 권장치(엄격한 필수 요건은 아님): 대역폭 100 Mbps 이상, 왕복 지연 200 ms 이하",
     "VPC 측 연결 지점: VGW(단일 VPC) 또는 Transit Gateway(여러 VPC/사이트 허브 – 엔터프라이즈 권장)",
     "DX 는 기본적으로 암호화되지 않음 → 규제 환경은 MACsec 또는 DX 위 VPN",
   ], { y: 4.8, h: 1.9, fontSize: 14 });
@@ -636,6 +636,45 @@ section("03", "네트워크 설계", "Hybrid Nodes 도입에서 가장 많은 �
 }
 
 {
+  const s = base("SNAT 방식 – 되는 것 / 안 되는 것", "핵심: 온프렘이 먼저 연결하면 ✅ · 클라우드가 온프렘 Pod IP 로 찾아가면 ❌");
+  card(s, 0.5, 1.65, 6.0, 3.5, "되는 것 – 온프렘이 먼저 연결", [
+    "S3 · RDS · ECR 접근, 학습 데이터 다운로드",
+    "AMP remote_write, 로그 전송 (Push 방식)",
+    "kubectl logs / exec (노드 IP 경로)",
+    "온프렘 Pod → 클라우드 Pod (ClusterIP 포함)",
+    "클라우드 → 온프렘 노드IP:포트 (NodePort, hostNetwork)",
+  ], { num: "✓", color: C.green, fontSize: 16 });
+  card(s, 6.83, 1.65, 6.0, 3.5, "안 되는 것 – Pod IP 로 찾아가야 함", [
+    "웹훅 / APIService → EKS 컨트롤 플레인이 Pod IP 로 호출",
+    "클라우드 Pod → 온프렘 Service (ClusterIP · DNS 이름)",
+    "백엔드가 섞이면 \"가끔\" 실패 (CoreDNS 포함)",
+    "ALB/NLB IP 타깃으로 온프렘 Pod 등록",
+    "클라우드 쪽 Prometheus 의 scrape (Pull 방식)",
+  ], { num: "✕", color: C.red, fontSize: 16 });
+  callout(s, "우회는 가능하지만 운영 복잡도로 비권장 – 우회가 몇 개일 때는 SNAT, 그 이상이면 BGP 로 전환 (docs/14)", { y: 5.5, h: 0.75, color: C.red });
+  notes(s, "SNAT 방식에서 VPC 는 온프렘 노드 IP 로 가는 길만 안다. 그래서 아웃바운드는 되고, 클라우드가 Pod IP 로 먼저 찾아가는 것은 모두 실패한다. NodePort 타입 서비스여도 DNS 이름으로 부르면 ClusterIP 를 거쳐 Pod IP 로 DNAT 되므로 실패한다. 웹훅류는 EC2 노드에, 모니터링 수집기는 온프렘에 두고 AMP 로 밀어 보낸다.");
+}
+
+{
+  const s = base("(참고) SNAT 우회 – 온프렘 hostNetwork Ingress", "Ingress 컨트롤러도 Pod IP 로 보내므로 EC2 가 아니라 온프렘에, hostNetwork 로 배치");
+  group(s, 0.6, 1.75, 4.4, 3.85, "AWS 리전 – VPC", C.orange);
+  box(s, 0.9, 2.2, 3.8, 0.9, "클라우드 Pod\nsvc: onprem-ingress (ClusterIP)", C.gray, { fontSize: 12 });
+  box(s, 0.9, 3.35, 3.8, 0.9, "내부 NLB (선택)\nIP 타깃: 온프렘 노드IP:443", C.gray, { fontSize: 12 });
+  box(s, 0.9, 4.5, 3.8, 0.8, "웹훅류 애드온 → EC2 노드", C.navy2, { fontSize: 12 });
+  group(s, 6.9, 1.75, 5.9, 3.85, "온프렘 – 하이브리드 노드", C.teal);
+  box(s, 7.2, 2.2, 2.7, 2.05, "Ingress 컨트롤러\nhostNetwork · DaemonSet\n\n192.168.10.21:443\n192.168.10.22:443", C.teal, { fontSize: 12, bold: true });
+  box(s, 10.4, 2.2, 2.1, 0.9, "inference Pod\n10.244.1.5", C.gray, { fontSize: 12 });
+  box(s, 10.4, 3.35, 2.1, 0.9, "api Pod\n10.244.2.8", C.gray, { fontSize: 12 });
+  arrow(s, 4.7, 2.65, 7.2, 2.65, "노드IP:443", { color: C.navy2 });
+  arrow(s, 4.7, 3.8, 7.2, 3.8, "노드IP:443", { color: C.navy2 });
+  arrow(s, 9.9, 2.65, 10.4, 2.65);
+  arrow(s, 9.9, 3.8, 10.4, 3.8);
+  s.addText("Ingress → Pod IP 전달은 온프렘 내부 통신 (VXLAN) 이라 OK", { x: 7.2, y: 4.55, w: 5.3, h: 0.6, fontSize: 12, color: C.sub, valign: "middle", margin: 0 });
+  callout(s, "입구는 노드 IP(클라우드에서 도달 가능), 백엔드는 온프렘 내부 통신 · 네트워크팀 요청은 \"Ingress 서버 IP, TCP 443\" 하나 · 운영 복잡도로 비권장 (docs/15)", { y: 5.95, h: 0.85 });
+  notes(s, "hostNetwork Pod 는 노드 IP 가 곧 Pod IP 이므로 서버IP:443 에서 요청을 받는다. 앞에 ClusterIP Service 를 두면 DNS 는 ClusterIP 를 돌려주고, 호출한 EC2 노드가 엔드포인트인 온프렘 서버 IP 로 DNAT 하므로 도달한다. Ingress 를 EC2 에 두면 백엔드 Pod IP 로 못 가고, 온프렘에 일반 Pod 로 두면 클라우드가 Ingress 를 못 찾아온다. 웹훅류는 여전히 EC2 노드에 둔다.");
+}
+
+{
   const s = base("Direct Routing vs Overlay Gateway – 상세");
   framedImage(s, "eks-hybrid-node-network.jpg", 1.85, 1.6, 9.6);
 }
@@ -661,14 +700,14 @@ section("03", "네트워크 설계", "Hybrid Nodes 도입에서 가장 많은 �
     ["방식", "노드 → API 경로", "고려사항"],
     ["Public", "온프레미스 인터넷 출구 → 퍼블릭 엔드포인트", "publicAccessCidrs 로 DC 출구 IP 만 허용"],
     ["Private", "VPN/DX → 클러스터 ENI", "사내 DNS → Route 53 Resolver 인바운드 엔드포인트로 조건부 포워딩"],
-    ["Public + Private", "VPC 밖은 퍼블릭 IP 로 해석", "혼란 → 둘 중 하나로 명확히 구성 권장"],
+    ["Public + Private", "-", "하이브리드 노드 클러스터에서는 사용 불가 (AWS 요구사항)"],
   ], { colW: [2.2, 4.8, 5.33], fontSize: 13, rowH: 0.6 });
   bullets(s, [
     "폐쇄망: VPC Interface Endpoint(PrivateLink) + Route 53 Resolver 인바운드 엔드포인트로 AWS 서비스 이름 해석",
     "CoreDNS 는 하이브리드 노드에도 레플리카를 두어 DNS 질의가 VPN/DX 를 타지 않게",
     ["trafficDistribution: PreferClose / Topology Aware Routing", 1],
     "사내 도메인: CoreDNS forward 플러그인으로 사내 DNS 에 조건부 포워딩",
-    "MTU / PMTUD: ICMP 가 막히면 큰 패킷만 블랙홀 → 회선 구간 TCP MSS clamping",
+    "MTU: Site-to-Site VPN 은 PMTUD 미지원(최대 MTU 1446) → 회선 구간 TCP MSS clamping 또는 Pod MTU 고정",
   ], { y: 4.1, h: 2.8, fontSize: 14 });
 }
 
@@ -712,13 +751,13 @@ section("04", "보안 / IAM", "노드 자격증명 · Access Entry · Pod 자격
   table(s, [
     ["비교", "SSM 하이브리드 활성화", "IAM Roles Anywhere"],
     ["사전 요건", "없음 (AWS 만으로 가능)", "사내 PKI 또는 AWS Private CA"],
-    ["노드 이름", "mi-xxxxxxxx 자동 부여", "NodeConfig nodeName (인증서 CN 과 일치)"],
+    ["노드 이름", "mi-xxxxxxxx 자동 부여", "NodeConfig nodeName (인증서 CN 과 일치 필수, 64자 이하)"],
     ["부가 기능", "Session Manager, Run Command, Patch Manager", "없음 (자격증명만)"],
     ["비밀 관리", "Activation Code (만료·등록 수 제한)", "노드별 개인키 (TPM/HSM 보관 가능)"],
     ["대규모", "1,000대 초과 시 고급 인스턴스 티어(유료)", "인증서 발급 자동화 필요"],
     ["권장", "PKI 가 없는 조직, 빠른 시작", "PKI 보유 조직, 인증서 기반 신원 관리"],
   ], { colW: [2.2, 5.0, 5.13], fontSize: 13, rowH: 0.6 });
-  callout(s, "Roles Anywhere 신뢰 정책의 RoleSessionName = 인증서 CN 조건은 노드가 다른 노드 이름을 사칭하지 못하게 막는 핵심 통제", { y: 6.0 });
+  callout(s, "Roles Anywhere: 신뢰 정책의 RoleSessionName = 인증서 CN 조건으로 노드 사칭 차단 · Profile 에 acceptRoleSessionName 활성화 필수", { y: 6.0 });
 }
 
 {
@@ -1003,7 +1042,7 @@ section("05", "CNI 와 Cilium", "CNI 의 역할과 종류 → 하이브리드 �
   table(s, [
     ["구성", "처리량", "지연", "CPU 효율", "요구사항", "적합"],
     ["① VXLAN + kube-proxy (워크샵 기본)", "★★☆", "★★☆", "★★☆", "없음", "PoC, 일반 웹"],
-    ["② Native + kube-proxy", "★★★", "★★☆", "★★☆", "Pod CIDR 라우팅(BGP)", "대부분의 프로덕션"],
+    ["② Native + kube-proxy", "★★★", "★★☆", "★★☆", "Pod CIDR 라우팅(BGP)", "성능 우선 (AWS 지원 범위 밖)"],
     ["③ Native + KPR + eBPF Host Routing", "★★★★", "★★★★", "★★★★", "② + KPR + bpf.masquerade + 커널 5.10+", "고성능 / 대규모"],
     ["④ ③ + netkit + BIG TCP", "★★★★★", "★★★★★", "★★★★★", "③ + 커널 6.x + NIC 지원", "GPU / AI 파이프라인"],
   ], { colW: [3.6, 1.1, 1.1, 1.2, 3.4, 1.93], fontSize: 12, rowH: 0.62 });
@@ -1019,7 +1058,7 @@ section("05", "CNI 와 Cilium", "CNI 의 역할과 종류 → 하이브리드 �
   const s = base("Cilium 성능 튜닝 체크리스트", "한 번에 하나씩 바꾸고 iperf3 / netperf 로 재측정");
   table(s, [
     ["순서", "항목", "설정", "효과"],
-    ["1", "라우팅 모드", "routingMode: native + BGP", "캡슐화 제거, MTU 회복"],
+    ["1", "라우팅 모드", "routingMode: native + BGP (AWS 지원 범위 밖)", "캡슐화 제거, MTU 회복"],
     ["2", "kube-proxy 대체", "kubeProxyReplacement: \"true\"", "소켓 LB, 서비스 조회 O(1)"],
     ["3", "eBPF Host Routing", "bpf.masquerade: true (KPR 필요)", "iptables 우회"],
     ["4", "Bandwidth Manager", "bandwidthManager.enabled / bbr", "EDT 기반 egress 제한, BBR 혼잡 제어"],
@@ -1091,11 +1130,11 @@ section("07", "운영", "애드온 · 관측성 · 스토리지 · 회선 단절
     ["컴포넌트", "하이브리드", "비고", "컴포넌트", "하이브리드", "비고"],
     ["kube-proxy", "✅", "EKS 애드온 그대로", "AWS LB Controller", "✅", "클라우드 노드 권장"],
     ["CoreDNS", "✅", "양쪽 배치 권장", "cert-manager 등", "✅", "웹훅 라우팅 확인"],
-    ["VPC CNI", "❌", "Cilium 사용", "EBS/EFS/FSx CSI", "❌/제한", "온프레미스 CSI"],
-    ["Pod Identity Agent", "✅", "하이브리드 DS 활성화", "Karpenter / CA", "❌", "자동 프로비저닝 없음"],
-    ["CloudWatch Observability", "✅", "Role 에 CW 권한", "GPU", "✅", "드라이버 + GPU Operator"],
+    ["VPC CNI", "❌", "Cilium 사용", "EBS / EFS CSI", "❌", "온프레미스 CSI (FSx CSI 는 ✅)"],
+    ["Pod Identity Agent", "✅", "하이브리드 DS + 자격증명 파일", "Karpenter / CA", "❌", "자동 프로비저닝 없음"],
+    ["CloudWatch Observability", "✅", "RUN_WITH_IRSA 필요", "GPU", "✅", "드라이버 + GPU Operator"],
     ["ADOT / Node Monitoring", "✅", "", "metrics-server", "✅", "APIService 라우팅 확인"],
-  ], { colW: [2.4, 1.1, 2.6, 2.4, 1.2, 2.63], fontSize: 12, rowH: 0.6 });
+  ], { colW: [2.4, 1.1, 2.6, 2.4, 1.2, 2.63], fontSize: 12, rowH: 0.55 });
   bullets(s, [
     "관측성: 컨트롤 플레인 로그(authenticator 포함) 활성화, CloudWatch / AMP / AMG 또는 기존 사내 모니터링",
     "스토리지: 벤더 CSI(Trident, Portworx, Dell CSM, vSphere), local-path, Rook-Ceph, Longhorn, NFS CSI",
