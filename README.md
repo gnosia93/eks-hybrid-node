@@ -46,6 +46,17 @@
 
 📊 **발표자료**: [pptx/EKS-Hybrid-Nodes.pptx](pptx/EKS-Hybrid-Nodes.pptx) (생성: `cd pptx/build && npm install && npm run build`, 디자인·QA 가이드: `.claude/skills/pptx`)
 
+## 🎓 Advanced (`docs/advanced/`)
+
+설계를 넘어 **구축·장애 분석·대규모 운영** 단계를 다룹니다. → [Advanced 소개](docs/advanced/README.md)
+
+| # | 문서 | 내용 |
+|---|---|---|
+| A1 | [장애 분석 실전](docs/advanced/01-troubleshooting.md) | 증상별 점검 순서, tcpdump · Hubble · `cilium-dbg` 로 패킷 따라가기, MTU 테스트 |
+| A2 | [BGP 운영](docs/advanced/02-bgp-operations.md) | 피어링 설계, prefix 필터, AWS 경로 한도·요약, 수렴 시간·Graceful Restart |
+| A3 | [eBPF / Cilium 내부 구조](docs/advanced/03-ebpf-internals.md) | 훅 위치, BPF 맵, Identity 기반 정책, 패킷 경로 |
+| A4 | [대규모 · 멀티 사이트 운영](docs/advanced/04-large-scale-operations.md) | 클러스터 분할 전략, 업그레이드 웨이브, 용량 계획, 단절 전제 설계 |
+
 ## 🛠 워크샵 (`workshop/`)
 
 AWS 계정 하나로 **가상 온프레미스(VPC) + Transit Gateway** 를 만들어 전체 과정을 실습합니다. → [워크샵 시작하기](workshop/README.md)
