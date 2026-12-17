@@ -71,6 +71,9 @@ flowchart LR
 | Pod → DB / 웹 / 오브젝트 스토리지 | **노드 IP** | **Pod IP** |
 | 노드(kubelet/CSI) → NFS / iSCSI | **노드 IP** | **노드 IP** (변함없음) |
 | hostNetwork Pod | 노드 IP | 노드 IP |
+| **클라우드 노드 Pod**(VPC CNI) → 온프렘 | **클라우드 노드 IP**(VPC CNI 의 외부 SNAT 기본값) | 클라우드 노드 IP (Cilium 설정과 무관) |
+
+> 🔬 실측(17.13): Pod CIDR 을 정적 라우트로 라우팅해 둔 상태에서도 Cilium 기본값(`Masquerading: IPTables`)에서는 온프렘 서버가 **노드 IP** 를 봤습니다. **라우팅만으로는 출발지가 바뀌지 않습니다.** Pod IP 로 보이게 하려면 마스커레이드를 명시적으로 꺼야 합니다(`enableIPv4Masquerade=false` 또는 `ipv4NativeRoutingCIDR`/ip-masq-agent 로 온프렘 대역 제외). 클라우드 Pod 가 온프렘 자원을 쓰면 방화벽에 **EKS 노드 서브넷**도 등록해야 합니다.
 
 방화벽과 ACL 을 설계할 때의 의미는 다음과 같습니다.
 
@@ -203,7 +206,7 @@ DB 접근제어 솔루션은 보통 **출발지 IP + DB 계정 + 클라이언트
 | 방법 | 예시 | 언제 |
 |---|---|---|
 | **사내 FQDN 직접** | `db01.corp.example.com` | 가장 단순합니다. 사내 DNS 해석 경로가 필요합니다([16장](16-dns.md)) |
-| **ExternalName Service** | `orders-db.prod.svc` → CNAME `db01.corp.example.com` | 이름만 추상화합니다. TLS 인증서의 SAN 은 **원래 FQDN** 이어야 합니다 |
+| **ExternalName Service** | `orders-db.prod.svc` → CNAME `db01.corp.example.com` | 이름만 추상화합니다. 클라이언트는 **자기가 접속한 이름(`orders-db.prod.svc`)으로 TLS 인증서를 검증**합니다. 그래서 인증서 SAN 에 Service 이름을 추가하거나, 클라이언트가 원래 FQDN 으로 검증하게(SNI/`sslhost` 등) 설정해야 합니다. HTTP 라면 Host 헤더도 Service 이름으로 나가므로 가상 호스트 기반 웹서버에서는 주의하세요 |
 | **Selector 없는 Service + EndpointSlice** | `orders-db.prod.svc` → ClusterIP → `10.20.5.10:5432` | IP 만 있고 DNS 가 없을 때, 또는 포트를 바꿔야 할 때 |
 
 ```yaml
@@ -225,7 +228,7 @@ endpoints:
   - addresses: ["10.20.5.10"]   # 온프렘 DB VIP
 ```
 
-> ⚠️ 이 Service 의 ClusterIP 는 Cilium 이 eBPF 로 변환하므로 **하이브리드 노드에서는** 동작합니다. 하지만 SNAT 모드에서 **클라우드 노드의 Pod** 가 이 Service 를 쓰면, EC2 에서 온프렘 DB IP 로 직접 가는 경로(VPN/DX, 방화벽)가 따로 필요합니다.
+> ⚠️ 이 Service 의 ClusterIP 는 하이브리드 노드에서는 Cilium/kube-proxy 가, 클라우드 노드에서는 kube-proxy 가 변환하므로 양쪽에서 동작합니다(17.13 실측). 다만 **클라우드 노드의 Pod** 가 이 Service 를 쓰면 트래픽이 EC2 에서 온프렘 DB IP 로 직접 나갑니다. 그래서 Pod 라우팅 모드와 관계없이 VPC → 온프렘 DB 대역의 경로(VPN/DX 라우트, 방화벽)가 필요하고, DB 쪽에는 출발지가 클라우드 노드 IP 로 보입니다.
 
 ---
 
@@ -250,13 +253,13 @@ endpoints:
 PV 마운트는 **kubelet 과 CSI node plugin 이 노드 커널에서** 수행합니다. 그래서 다음이 성립합니다.
 
 - 출발지는 항상 **노드 IP** 입니다. NFS export, iSCSI initiator ACL, SAN zoning/LUN masking 은 **노드 단위**로 설정합니다.
-- 노드 OS 에 **스토리지 클라이언트 패키지**가 있어야 합니다. nodeadm 은 이것을 설치하지 않습니다.
+- 노드 OS 에 **스토리지 클라이언트 패키지**가 있어야 합니다. nodeadm 은 이것을 설치하지 않습니다. 실측에서 `nfs-common` 이 없는 노드에 NFS 볼륨 Pod 를 띄우면 `ContainerCreating` 에서 멈췄습니다(`MountVolume.SetUp failed ... mount failed: exit status 32`). 패키지를 설치하자 바로 마운트됐고, NAS 쪽 세션은 **노드 IP** 였습니다(17.13).
 - **EBS CSI, EFS CSI 는 하이브리드 노드에서 쓸 수 없습니다.** 온프렘 스토리지 벤더의 CSI 드라이버를 씁니다. AWS 가 아니라 **벤더 지원**입니다. AWS 호환 목록에 있는 스토리지 애드온은 FSx CSI(v1.7.0+)와 CSI snapshot controller 입니다.
 
 | 종류 | 노드 준비 | CSI 예시 | 주의 |
 |---|---|---|---|
 | **NFS** | `nfs-utils`/`nfs-common` | `csi-driver-nfs`, NetApp Trident, Dell PowerScale CSI | export 를 **하이브리드 노드 대역**에 열기, `root_squash` 와 Pod `runAsUser`/`fsGroup` UID 정합성, NFSv4.1 권장, 하드 마운트 hang 대비 |
-| **iSCSI** | `open-iscsi`, `multipath-tools`/`device-mapper-multipath`, 고유 **IQN** | Trident, Pure, Dell PowerStore/Unity, HPE CSI | **노드마다 IQN 이 고유**해야 합니다. 골든 이미지를 복제하면 IQN 이 겹칩니다. multipath 설정은 벤더 권장값을 따르고, `iscsid` 를 부팅 시 시작하게 둡니다 |
+| **iSCSI** | `open-iscsi`, `multipath-tools`/`device-mapper-multipath`, 고유 **IQN** | Trident, Pure, Dell PowerStore/Unity, HPE CSI | **노드마다 IQN 이 고유**해야 합니다. Ubuntu 22.04 공식 이미지는 `initiatorname.iscsi` 가 `GenerateName=yes` 이고 `iscsid` 가 disabled 상태입니다(실측). 그래서 iscsid 가 처음 시작될 때 노드별 IQN 이 생깁니다. **iscsid 를 한 번 돌린 뒤 골든 이미지를 뜨면** IQN 이 복제되어 겹칩니다. multipath 설정은 벤더 권장값을 따르고, `iscsid` 를 부팅 시 시작하게(enable) 둡니다 |
 | **FC** | HBA 드라이버, multipath | 벤더 CSI | 스위치 zoning 과 WWPN 등록. **노드를 교체하면 zoning 도 바꿔야** 합니다 |
 | **SMB** | `cifs-utils` | `csi-driver-smb` | AD 자격증명 Secret |
 
@@ -326,23 +329,30 @@ MinIO, Ceph RGW, NetApp StorageGRID, Dell ECS 같은 사내 S3 호환 스토리�
 
 온프렘 자원은 클러스터 입장에서 **`world` 엔티티**입니다. 기본 허용 상태로 두지 말고, 필요한 앱만 열어 주세요.
 
+AWS 가 지원하는 것은 **표준 Kubernetes `NetworkPolicy`** 입니다. `CiliumNetworkPolicy`/`CiliumClusterwideNetworkPolicy` 는 지원하지 않습니다([AWS 문서](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-network-policies.html)). 아래 예시는 17.13 에서 실측한 형태입니다.
+
 ```yaml
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
 metadata: { name: orders-to-db, namespace: prod }
 spec:
-  endpointSelector:
-    matchLabels: { app: orders }
+  podSelector: { matchLabels: { app: orders } }
+  policyTypes: [Egress]
   egress:
-    - toCIDR: ["10.20.5.0/24"]          # 온프렘 DB 대역
-      toPorts: [{ ports: [{ port: "5432", protocol: TCP }] }]
-    - toEndpoints:                      # DNS 는 별도 허용
-        - matchLabels: { "k8s:io.kubernetes.pod.namespace": kube-system, k8s-app: kube-dns }
-      toPorts: [{ ports: [{ port: "53", protocol: ANY }] }]
+    - to: [{ ipBlock: { cidr: 10.20.5.0/24 } }]     # 온프렘 DB 대역
+      ports: [{ protocol: TCP, port: 5432 }]
+    - to:                                            # 하이브리드 노드의 CoreDNS
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to: [{ ipBlock: { cidr: 10.0.0.0/16 } }]       # 클라우드 노드의 CoreDNS (EKS VPC CIDR)
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
 ```
 
 - egress 정책을 거는 순간 그 Pod 는 **기본 거부**로 바뀝니다. DNS 허용을 빠뜨리지 마세요.
-- `toFQDNs`(이름 기반 허용)는 Cilium DNS 프록시(L7)가 필요합니다. AWS 지원 범위와 성능 영향을 확인한 뒤 쓰세요.
+- ⚠️ **혼합 모드에서는 `kube-dns` 셀렉터만으로 부족합니다.** 클라우드 노드의 CoreDNS(VPC CNI Pod)는 하이브리드 노드의 Cilium 입장에서 **`world`** 입니다. 그래서 `kube-dns` 셀렉터에 매칭되지 않습니다. 실측에서 셀렉터만 허용하면 온프렘 레플리카는 응답하고 **클라우드 레플리카(10.0.x)로 가는 질의는 `Policy denied DROPPED`** 였습니다. 평소에는 PreferClose 로 온프렘 레플리카를 쓰기 때문에 드러나지 않습니다. 하지만 온프렘 CoreDNS 가 모두 내려가 폴백이 일어나는 순간 이 Pod 의 DNS 가 전부 실패합니다. 위처럼 **EKS VPC CIDR 의 53 을 `ipBlock` 으로 함께 허용**하세요. CNP 의 `toEndpoints` 도 결과가 같았습니다.
+- `ipBlock` 으로 Pod IP 나 클러스터 노드 IP 를 고르는 것은 AWS 지원 범위가 아닙니다. 온프렘 DB 처럼 **클러스터 밖 IP**(`world`)에만 쓰세요.
+- `toFQDNs`(이름 기반 허용)는 CiliumNetworkPolicy 기능이고 Cilium DNS 프록시(L7)가 필요하므로 AWS 지원 범위 밖입니다.
 - 스토리지 마운트는 노드가 하므로 **Pod NetworkPolicy 대상이 아닙니다**. 노드 단 방화벽이나 사내 방화벽으로 통제합니다.
 
 ---
@@ -367,7 +377,7 @@ spec:
 - [ ] 사내 CA 번들 배포 방식(trust-manager 등), `NO_PROXY` 표준값
 - [ ] 멀티 NIC 노드의 `--node-ip` 고정
 - [ ] DB 접근 앱 nodeSelector/affinity 로 하이브리드 노드 고정
-- [ ] egress CiliumNetworkPolicy 템플릿
+- [ ] egress NetworkPolicy 템플릿 (클라우드 CoreDNS 용 EKS VPC CIDR:53 허용 포함)
 - [ ] VPN/DX 단절 시나리오 테스트(17.9)
 
 ## 17.12 점검 명령
@@ -395,8 +405,26 @@ ip route get 10.30.0.10
 kubectl -n kube-system exec ds/cilium -- hubble observe --to-ip 10.20.5.10 --last 20
 ```
 
+## 17.13 실측 결과 (2026-12-18, 워크샵 환경)
+
+[워크샵](../workshop/README.md)(EKS 1.35, ap-northeast-1, static 라우팅, Cilium 1.18.5-0)의 가상 온프렘 VPC 에 클러스터 밖 "사내 서버" VM(10.80.1.46)을 하나 두고 검증했습니다. 이 VM 은 접속자 IP 를 돌려주는 HTTP 에코, dnsmasq, NFS export 를 띄웁니다. 하이브리드 노드는 10.80.1.130/10.80.1.20, 클라우드 노드는 10.0.1.212 입니다.
+
+| # | 접속 | 서버가 본 출발지 | 결과 |
+|---|---|---|---|
+| 1 | 하이브리드 Pod(10.85.0.163) → IP 직접 / 사내 FQDN | 10.80.1.20 (**노드 IP**) | ✅ 기본 마스커레이드. Pod CIDR 이 라우팅돼 있어도 동일 |
+| 2 | 하이브리드 Pod → selector 없는 Service + EndpointSlice (17.4) | 10.80.1.20 | ✅ |
+| 3 | 하이브리드 Pod → ExternalName Service | 10.80.1.20 | ✅ |
+| 4 | hostNetwork Pod | 10.80.1.20 | ✅ |
+| 5 | **클라우드 Pod**(10.0.1.21) → 위 1~3 | 10.0.1.212 (**클라우드 노드 IP**) | ✅ VPC CNI SNAT. 17.2 표에 추가 |
+| 6 | NFS 볼륨 (노드에 `nfs-common` 없음) | – | ❌ `mount failed: exit status 32` (예상대로) |
+| 7 | NFS 볼륨 (`nfs-common` 설치 후), Pod IP 10.85.0.195 | NAS 세션 10.80.1.20:914 → 2049 (**노드 IP**) | ✅ |
+| 8 | 17.10 의 원래 CNP(셀렉터로 DNS 허용) | – | ⚠️ 온프렘 CoreDNS ✅, **클라우드 CoreDNS ❌ DROPPED** (`world`) |
+| 9 | 표준 NetworkPolicy + EKS VPC CIDR:53 `ipBlock` (현재 17.10 예시) | – | ✅ 모든 레플리카 응답, 허용 포트 8080 ✅, 비허용 22 차단 ✅ |
+| 10 | `hubble observe --to-ip <온프렘 IP>` (17.3·17.12) | – | ✅ Pod 이름·NAT 이전 흐름 확인. 온프렘 IP 는 `(world)` 로 표시 |
+
 ## 참고
 
+- [Configure Kubernetes Network Policies for hybrid nodes – CiliumNetworkPolicy 미지원](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-network-policies.html)
 - [Configure CNI for hybrid nodes – Cilium 기본 마스커레이드](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)
 - [Configure add-ons for hybrid nodes – 호환 애드온 목록](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-add-ons.html)
 - [Kubernetes – Services without selectors](https://kubernetes.io/docs/concepts/services-networking/service/#services-without-selectors)

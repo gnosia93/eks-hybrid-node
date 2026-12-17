@@ -114,11 +114,14 @@ EKS CoreDNS 의 기본 Corefile 은 대략 다음과 같습니다(버전에 따�
 corp.example.com:53 {
     errors
     cache 30
+    prometheus :9153                     # 없으면 이 존의 질의가 메트릭에 안 잡힘
     forward . 10.20.0.53 10.20.0.54     # 사내 DNS
 }
 ```
 
 > ⚠️ 위 블록이 EC2 쪽 CoreDNS 에서도 동작하려면, EC2 에서 사내 DNS IP 로 **UDP/TCP 53 이 VPN/DX 를 통해 열려 있어야** 합니다. 사내 DNS 를 직접 찌르기 어렵다면 Resolver 아웃바운드 규칙(④)을 쓰는 편이 깔끔합니다.
+>
+> 💡 CoreDNS 플러그인은 **서버 블록 단위**로 동작합니다. 추가 블록에 `prometheus :9153` 을 넣지 않으면 그 존의 질의가 `coredns_dns_requests_total` 에 잡히지 않습니다(16.9 실측).
 
 ### Corefile 수정 방법
 
@@ -168,15 +171,28 @@ aws eks describe-addon-configuration --addon-name coredns \
 | 키 | 용도 | 주의 |
 |---|---|---|
 | `corefile` | 사내 도메인 forward 블록 추가 | Corefile **전체**를 넣는 키입니다. 추가할 블록만 넣으면 기본 블록(`.:53`)이 사라지므로 **기본 블록까지 함께** 넣어야 합니다 |
-| `trafficDistribution` | 아래 "배치" 절의 PreferClose | `kubectl patch` 대신 이 키로 넣으면 업데이트 때 유지됩니다 |
-| `affinity` / `replicaCount` | podAntiAffinity, 레플리카 수 | 같은 이유로 애드온 설정에 넣습니다 |
+| `trafficDistribution` | 아래 "배치" 절의 PreferClose | `kubectl patch` 대신 이 키로 넣으면 업데이트 때 유지됩니다. 1.35 애드온(`v1.14.7-eksbuild.44`) 스키마의 허용값은 `PreferClose`, `PreferSameZone`, `PreferSameNode` 입니다. Kubernetes 1.34 부터 `PreferSameZone` 이 정식 이름이고 `PreferClose` 는 같은 의미의 별칭입니다 |
+| `affinity` / `replicaCount` | podAntiAffinity, 레플리카 수 | 같은 이유로 애드온 설정에 넣습니다. 기본 애드온에는 hostname antiAffinity 만 있습니다. 실측에서는 **레플리카 2개가 같은 클라우드 노드에 함께 떴고 하이브리드 노드에는 하나도 없었습니다**(16.9) |
+
+> ⚠️ **configuration values 는 병합되지 않고 통째로 교체됩니다.** `update-addon` 을 할 때마다 corefile, affinity, trafficDistribution 등 유지할 키를 **모두** 넣으세요. 실측에서 빈 파일을 넘겼더니 `configurationValues` 가 `None` 으로 바뀌었습니다. 그 결과 사내 블록이 사라지고 replicas 도 2로 돌아갔습니다. 값 파일은 Git 으로 관리하는 것을 권장합니다.
 
 ③ 적용합니다. Corefile 을 JSON 문자열로 이스케이프하기 번거로우므로 YAML 파일로 작성하는 편이 쉽습니다.
 
 ```yaml
-# coredns-values.yaml
+# coredns-values.yaml  (16.9 에서 이 파일로 실측. IP 만 환경에 맞게 변경)
 replicaCount: 3
 trafficDistribution: PreferClose
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector: { matchExpressions: [{ key: k8s-app, operator: In, values: [kube-dns] }] }
+          topologyKey: kubernetes.io/hostname
+      - weight: 50
+        podAffinityTerm:
+          labelSelector: { matchExpressions: [{ key: k8s-app, operator: In, values: [kube-dns] }] }
+          topologyKey: topology.kubernetes.io/zone
 corefile: |
   .:53 {
       errors
@@ -198,9 +214,12 @@ corefile: |
   corp.example.com:53 {
       errors
       cache 30
+      prometheus :9153
       forward . 10.20.0.53 10.20.0.54
   }
 ```
+
+> 💡 affinity 는 `preferred` 이므로 zone 분산이 보장되지는 않습니다. 실측에서도 처음 적용했을 때는 1a·onprem·onprem 으로 배치됐고, 다음 롤아웃에서 1a·1c·onprem 으로 퍼졌습니다. zone 마다 최소 1개가 반드시 있어야 한다면 `topologySpreadConstraints`(`whenUnsatisfiable: DoNotSchedule`) 키를 검토하세요.
 
 ```bash
 aws eks update-addon --cluster-name my-cluster --addon-name coredns \
@@ -221,7 +240,7 @@ kubectl -n kube-system edit configmap coredns
 # Corefile 끝에 corp.example.com:53 { ... } 블록 추가 후 저장
 ```
 
-- Corefile 에 `reload` 플러그인이 있으므로 **CoreDNS 재시작 없이** 수십 초 안에 반영됩니다. 로그에 `Reloading complete` 가 찍히면 반영된 것입니다.
+- Corefile 에 `reload` 플러그인이 있으므로 **CoreDNS 재시작 없이** 반영됩니다(애드온 방식 A 도 같습니다). 다만 kubelet 이 ConfigMap 볼륨을 동기화하는 주기 때문에 **레플리카마다 반영 시점이 다르고 1~2분까지 걸릴 수 있습니다**. 실측에서는 하이브리드 레플리카가 먼저 반영되고 클라우드 레플리카는 약 1분 뒤에 반영됐습니다. 그 사이에는 레플리카마다 답이 다를 수 있습니다. 로그에 `Reloading complete` 가 찍히면 반영된 것입니다.
   ```bash
   kubectl -n kube-system logs -l k8s-app=kube-dns --tail=20 | grep -i reload
   ```
@@ -318,13 +337,13 @@ aws route53resolver associate-resolver-rule --resolver-rule-id rslvr-rr-xxx --vp
 
 | 증상 | 원인 | 대응 |
 |---|---|---|
-| 하이브리드 Pod 의 외부 이름 해석이 느림 (수백 ms~초) | `ndots:5` + search 도메인 확장. 사내 search 도메인(`corp.example.com`)까지 붙어서 **질의 하나가 4~6개로 늘고**, 각각이 사내 DNS 나 WAN 을 왕복 | 외부 호출은 FQDN 끝에 `.` 붙이기, Pod `dnsConfig.options: ndots: "2"`, 하이브리드 노드 resolv.conf 의 search 줄이기 |
+| 하이브리드 Pod 의 외부 이름 해석이 느림 (수백 ms~초) | `ndots:5` + search 도메인 확장. 노드의 search 도메인(`corp.example.com`)이 Pod resolv.conf 에 그대로 붙어서 **질의 하나가 4~6개로 늘어납니다**(A/AAAA 를 따로 물으면 그 두 배). `*.cluster.local` 로 확장된 질의는 CoreDNS 가 바로 NXDOMAIN 으로 답하지만, 그 CoreDNS 가 클라우드에 있으면 WAN 을 탑니다. `*.corp.example.com` 으로 확장된 질의는 사내 DNS 까지 갑니다 | 외부 호출은 FQDN 끝에 `.` 붙이기, Pod `dnsConfig.options: ndots: "2"`, 하이브리드 노드 resolv.conf 의 search 줄이기 |
 | 가끔 정확히 **5초** 지연 | UDP conntrack 레이스(A/AAAA 동시 질의) | `options single-request-reopen`(glibc), NodeLocal DNSCache(업스트림을 TCP 로) |
 | 어떤 때는 되고 어떤 때는 NXDOMAIN | CoreDNS 레플리카마다 업스트림이 다름(16.3) | ③·④ 양방향 포워딩, 또는 Corefile 조건부 forward |
 | 노드 조인 실패, `dial tcp: lookup ...eks.amazonaws.com` | 사내 DNS 가 EKS 프라이빗 엔드포인트를 못 풂 | 인바운드 엔드포인트로 조건부 포워딩 |
 | ECR pull 이나 STS 가 인터넷으로 나감 | 사내 DNS 가 `*.amazonaws.com` 을 퍼블릭으로 해석 | 해당 서비스 도메인을 인바운드 엔드포인트로 포워딩 |
 | EC2 쪽 CoreDNS 에서 `SERVFAIL`/드롭 (트래픽 폭증 시) | VPC 링크로컬 서비스(Resolver DNS + IMDS + NTP 합계)의 **ENI 당 1024 PPS 제한** | CoreDNS 레플리카를 여러 노드에 분산, `cache` 늘리기, NodeLocal DNSCache |
-| CoreDNS `loop` 플러그인이 CrashLoop | 노드 resolv.conf 가 `127.0.0.53`(systemd-resolved stub) 을 가리킴 | kubelet `resolvConf` 를 `/run/systemd/resolve/resolv.conf` 로 지정 (노드 OS/nodeadm 설정 확인) |
+| CoreDNS `loop` 플러그인이 CrashLoop | kubelet 이 `127.0.0.53`(systemd-resolved stub) 을 가리키는 `/etc/resolv.conf` 를 Pod 에 넘김 | kubelet `resolvConf` 를 `/run/systemd/resolve/resolv.conf` 로 지정합니다. **nodeadm 은 systemd-resolved 노드에서 이 값을 자동으로 넣습니다**(Ubuntu 22.04 실측, `/etc/kubernetes/kubelet/config.json`). nodeadm 을 거치지 않고 kubelet 설정을 직접 덮어쓴 경우에 주로 생깁니다 |
 | SNAT 모드에서 클라우드 Pod DNS 간헐 실패 | 폴백으로 온프렘 CoreDNS Pod IP 가 선택됨 | 16.3 "SNAT 모드라면" |
 
 ---
@@ -369,7 +388,7 @@ Kubernetes 업스트림 매니페스트(`nodelocaldns.yaml`)를 그대로 쓸 �
 |---|---|---|
 | **① kube-dns IP 가로채기** (업스트림 기본) | iptables 로 ClusterIP 를 가로챔 | **기대대로 동작하지 않을 가능성이 높음**. Cilium 은 KPR=false 에서도 Pod 에서 나가는 ClusterIP 트래픽을 **lxc TC 단계에서 eBPF 로 DNAT** 합니다([Advanced 03](advanced/03-ebpf-internals.md) 실측). 그래서 노드 iptables 에 닿기 전에 이미 CoreDNS Pod IP 로 바뀝니다. |
 | **② 링크로컬 전용 + kubelet `clusterDNS` 변경** | node-cache 는 `169.254.20.10` 에서만 listen. kubelet 이 Pod resolv.conf 에 그 주소를 넣음 | 가장 단순한 후보. Pod → 링크로컬 → 호스트로 전달되는지 **PoC 필요** |
-| **③ Cilium Local Redirect Policy** | Cilium 이 kube-dns 트래픽을 같은 노드의 node-cache Pod 로 eBPF 리다이렉트 | Cilium 공식 가이드 방식. 하지만 LRP 기능 활성화와 KPR 관련 설정이 필요하고, 이는 **AWS Cilium 지원 범위에 없음** |
+| **③ Cilium Local Redirect Policy** | Cilium 이 kube-dns 트래픽을 같은 노드의 node-cache Pod 로 eBPF 리다이렉트 | Cilium 공식 가이드 방식. kube-proxy replacement 는 현재 AWS 지원 기능 표에 있습니다(Yes). 하지만 **LRP(`CiliumLocalRedirectPolicy`) 자체는 AWS 지원 기능 목록에 없습니다** |
 
 방식 ② 를 쓸 때 NodeConfig 예시입니다(미검증).
 
@@ -426,9 +445,13 @@ kubectl exec -it <pod> -- cat /etc/resolv.conf
 kubectl get pod -n kube-system -l k8s-app=kube-dns -o wide
 
 # 특정 CoreDNS 레플리카에 직접 질의 → 레플리카 간 답 비교
-kubectl run dnsutil --rm -it --image=registry.k8s.io/e2e-test-images/agnhost:2.39 \
-  --overrides='{"spec":{"nodeSelector":{"eks.amazonaws.com/compute-type":"hybrid"}}}' -- \
-  sh -c 'for ip in <coredns-pod-ip-1> <coredns-pod-ip-2>; do nslookup sts.ap-northeast-2.amazonaws.com $ip; done'
+# (agnhost 이미지의 엔트리포인트는 /agnhost 라서 --command 가 없으면 'unknown command "sh"' 로 실패)
+kubectl run dnsutil --rm -i --restart=Never --image=registry.k8s.io/e2e-test-images/agnhost:2.39 \
+  --overrides='{"spec":{"nodeSelector":{"eks.amazonaws.com/compute-type":"hybrid"}}}' --command -- \
+  sh -c 'for ip in $(echo <coredns-pod-ip-1> <coredns-pod-ip-2>); do echo "$ip: $(dig +short +time=2 +tries=1 @$ip db01.corp.example.com.)"; done'
+
+# PreferClose 확인: 레플리카별 요청 카운터 (API 서버 Pod 프록시. 하이브리드 레플리카는 Pod CIDR 이 라우팅되면 조회 가능)
+kubectl get --raw "/api/v1/namespaces/kube-system/pods/<coredns-pod>:9153/proxy/metrics" | grep ^coredns_dns_requests_total
 
 # CoreDNS 로그에 질의 기록 (Corefile 에 log 플러그인 임시 추가 후)
 kubectl logs -n kube-system -l k8s-app=kube-dns -f
@@ -440,9 +463,30 @@ kubectl -n kube-system exec ds/cilium -- hubble observe --protocol dns --last 50
 dig +short <cluster-endpoint-host>
 ```
 
+## 16.9 실측 결과 (2026-12-18, 워크샵 환경)
+
+[워크샵](../workshop/README.md) 환경(EKS 1.35, ap-northeast-1, static 라우팅, Cilium 1.18.5-0)에 "사내 서버" VM 하나(10.80.1.46)를 추가해 이 장의 내용을 검증했습니다. 이 VM 은 dnsmasq 로 `corp.example.com` 을 서비스합니다. 하이브리드 노드 resolv.conf 는 이 VM 만 가리키게 바꿨습니다. 실제 온프렘과 같은 구성입니다. 클라우드 노드는 VPC Resolver 를 씁니다.
+
+| # | 항목 | 결과 |
+|---|---|---|
+| 1 | NodeConfig `--node-labels=topology.kubernetes.io/zone=onprem` | ✅ 조인 직후 라벨 부여 |
+| 2 | nodeadm 이 kubelet `resolvConf` 를 `/run/systemd/resolve/resolv.conf` 로 설정 (Ubuntu 22.04) | ✅ 자동. loop CrashLoop 없음 |
+| 3 | 기본 애드온 배치 (`v1.13.2-eksbuild.82`) | ⚠️ 2개가 **같은 클라우드 노드**에 배치됨. 하이브리드에는 0개 |
+| 4 | 레플리카마다 업스트림이 다를 때 (16.3). 클라우드 1 + 온프렘 2, 사내 이름 30회 질의 | ❌ 재현: 하이브리드 Pod 20/30, 클라우드 Pod 18/30 성공. 클라우드 레플리카는 빈 응답 |
+| 5 | 애드온 `corefile` 키로 조건부 forward 추가 (방식 A) | ✅ 양쪽 30/30. 재시작 없이 reload. 클라우드 레플리카는 약 1분 늦게 반영 |
+| 6 | 애드온 `trafficDistribution: PreferClose` → EndpointSlice hints | ✅ `forZones` = 1a / 1c / onprem |
+| 7 | PreferClose 실효성 (온프렘 레플리카 요청 카운터) | ✅ 하이브리드 Pod 60회 → 온프렘 레플리카 +60, 클라우드 Pod 60회 → +0 |
+| 8 | ④ 아웃바운드 엔드포인트 + FORWARD 규칙 (16.4 CLI 그대로) | ✅ Corefile 사내 블록을 빼도 클라우드 Pod 30/30 |
+| 9 | ③ 사내 DNS → 인바운드 엔드포인트 → PHZ (`app.internal.example.com`) | ✅ 하이브리드 Pod 에서 해석됨. 온프렘 VPC Resolver 로 직접 물으면 해석 안 됨 |
+| 10 | 빈 configuration values 로 `update-addon` | ⚠️ 설정이 **기본값으로 초기화**됨 (사내 블록 삭제, replicas 2) |
+| 11 | 사내 존 블록에 `prometheus` 가 없을 때 | ⚠️ 그 존의 질의가 메트릭에 안 잡힘 |
+| 12 | 16.8 의 agnhost 명령 (`-- sh -c`) | ❌ `unknown command "sh"`. `--command` 를 추가해 수정 |
+
+정리하면, 이 장의 권장안(양쪽 배치 + PreferClose + ③·④ 양방향 경로 또는 조건부 forward)은 그대로 동작합니다. 다만 **기본 애드온 설정만으로는 하이브리드 쪽 레플리카가 생기지 않으므로** affinity/replicaCount 설정이 필수입니다.
+
 ## 참고
 
-- [Configure add-ons for hybrid nodes – CoreDNS replicas / Service Traffic Distribution](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-webhooks.html)
+- [Configure webhooks for hybrid nodes – Configure CoreDNS replicas / Service Traffic Distribution](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-webhooks.html#hybrid-nodes-mixed-coredns)
 - [Route 53 Resolver – 온프렘과 VPC 간 DNS 질의 해석](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html)
 - [VPC DNS 할당량 (1024 PPS)](https://docs.aws.amazon.com/vpc/latest/userguide/AmazonDNS-concepts.html)
 - [Kubernetes – NodeLocal DNSCache](https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/)
