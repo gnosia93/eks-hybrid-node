@@ -12,3 +12,4 @@
 
 ### '파드 간 직접 통신(Fast)' vs '서비스(ClusterIP) 첫 패킷(O(N) 병목)'의 차이 ###
  
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/image_785b51.jpg)
