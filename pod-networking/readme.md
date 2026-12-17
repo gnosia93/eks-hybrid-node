@@ -107,3 +107,7 @@
 
 ### iptable vs cilium ###
 ![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/images/iptable-cillium.jpg)
+
+
+### ingress / gateway ###
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/images/eks-gateway.jpg)
