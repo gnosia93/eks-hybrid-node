@@ -4,13 +4,6 @@
 
 ![](https://github.com/gnosia93/eks-hybrid-node/blob/main/images/hybrid-network-2.jpg)
 
-> **그림 검토 메모** (Lab 09 에서 4가지 방식을 실제 AWS 에 구성해 측정한 결과 기준)
-> * **② Overlay Gateway — 빠진 구성 요소:** 게이트웨이(리더)가 **EKS VPC 라우트 테이블에 `Pod CIDR → 게이트웨이 노드 ENI` 경로를 자동으로 씁니다.** 그림에는 이 경로가 없어서 VPC Pod 가 어떻게 게이트웨이로 가는지 보이지 않습니다. "No Router Changes" 는 **온프레미스 라우터** 기준이고, AWS 쪽 라우트 테이블은 바뀝니다.
-> * **② Overlay Gateway — 터널 끝점:** VXLAN 바깥 헤더는 **게이트웨이 EC2 노드 IP** 입니다 (실측: `10.0.1.131 ↔ 10.80.1.106`, VNI 2). 그림의 "VPC Gateway Pod (10.0.2.99)" 는 노드 IP 를 쓰는 hostNetwork 파드로 읽어야 맞습니다.
-> * **② Overlay Gateway — 요구사항:** 게이트웨이 노드는 source/dest check 비활성화가 필요하고, Cilium 은 VTEP 을 지원하는 버전(1.18.8-1+, `vtep.enabled=true`, `l7Proxy=false`)이어야 합니다. 노드 2대는 Active/Standby HA 용입니다 (실측: 리더 교체 시 요청 1~2개 실패).
-> * **③ Node-level Masquerade — 보완:** "Inbound to Pod IP Blocked" 는 방화벽 차단이 아니라 **Pod CIDR 경로가 없어서** 닿지 않는 것입니다. 노드 IP 로 들어오는 경로는 동작합니다 — `kubectl exec/logs`(kubelet 10250) ✅, **NodePort** ✅. ALB/NLB 는 IP 타깃 대신 인스턴스(NodePort) 방식이 필요합니다.
-> * **③ Node-level Masquerade — 경로 표기:** "AWS TGW / VGW → VPC Pod / RDS / S3" 에서 S3 는 보통 TGW 가 아니라 인터넷/NAT 또는 VPC 엔드포인트로 갑니다.
-> * **① Direct Routing — 보완:** Static 방식은 BGP 피어링 없이 라우터·VPC 라우트 테이블에 노드별 Pod CIDR 을 직접 등록하므로, 그림의 "Advertises Pod CIDR" 은 BGP 방식에만 해당합니다. ①·② 모두 클러스터의 `remotePodNetworks` 에 Pod CIDR 을 등록해야 컨트롤 플레인 → Pod(웹훅) 경로가 열립니다.
 
 ### 1. Direct Routing (직접 라우팅): ###
 중간 라우터와 AWS TGW가 파드 대역(10.244.1.0/24)을 직접 알고 있으므로, 캡슐화나 게이트웨이 파드 없이 파드 IP 로 클라우드와 양방향 직통 통신합니다. 클라우드(EC2) 노드 없이 온프레미스 단독 클러스터로도 완벽하게 구성할 수 있고, BGP 광고나 정적 라우팅이 가능한 CNI 라면 동작하며(AWS 지원 대상은 Cilium, Calico 는 동작하지만 AWS 지원 대상 아님), 물리 회선 대역폭만큼 성능이 그대로 나오고, 클라우드 → 온프레미스 파드 방향은 원본 IP 가 유지되어 장애 추적이 쉽다는 장점이 있습니다. 단, 온프레미스 파드 → VPC·사내망 방향은 Cilium 기본 설정에서 **노드 IP 로 SNAT** 되므로, 이 방향도 파드 IP 를 유지하려면 `ipv4NativeRoutingCIDR` 확장 또는 `ip-masq-agent` 의 `nonMasqueradeCIDRs` 에 VPC·사내 대역을 추가해야 합니다 ([11장 11.3](docs/11-cilium-deep-dive.md)). 특히 대용량 AI 데이터 전송 및 클라우드 API 파드와 온프레미스 GPU 파드 간 직접 추론 호출이 빈번한 GPU 클러스터 환경에서 병목 없이 제 성능을 낼 수 있는 가장 이상적인 방식입니다. 다만 사내 네트워크·보안 팀과 협의하여 라우팅 테이블(BGP/Static)에 파드 대역을 등록하고 방화벽 정책까지 파드 CIDR 단위로 오픈해야 하는 초기 인프라 작업이 필요하며, Static 방식은 노드 추가·교체로 노드별 파드 CIDR 이 바뀔 때마다 라우트를 다시 등록해야 합니다 ([Lab 07](workshop/labs/07-day2-operations.md)).
