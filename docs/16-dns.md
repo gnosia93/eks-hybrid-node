@@ -33,44 +33,7 @@
 
 ### 전체 구성 (권장)
 
-```mermaid
-flowchart LR
-    subgraph ONPREM["온프레미스 데이터센터"]
-        CORPDNS["사내 DNS<br/>(AD / BIND / Infoblox)<br/>corp.example.com"]
-        subgraph HN["Hybrid Node (zone=onprem)"]
-            HPOD["App Pod<br/>nameserver = kube-dns IP"]
-            HCDNS["CoreDNS 레플리카<br/>forward . /etc/resolv.conf<br/>→ 사내 DNS"]
-            NODEH["kubelet / nodeadm<br/>(노드 resolv.conf → 사내 DNS)"]
-        end
-    end
-
-    subgraph AWS["AWS Region – EKS VPC"]
-        subgraph EC2N["EC2 Node (zone=ap-northeast-2a)"]
-            CPOD["App Pod"]
-            CCDNS["CoreDNS 레플리카<br/>forward . /etc/resolv.conf<br/>→ VPC Resolver"]
-        end
-        R53["Route 53 Resolver<br/>(VPC+2)"]
-        INEP["Resolver<br/>Inbound Endpoint<br/>10.0.x.x / 10.0.y.y"]
-        OUTEP["Resolver<br/>Outbound Endpoint"]
-        RULE["Forwarding Rule<br/>corp.example.com → 사내 DNS"]
-        PHZ["Private Hosted Zone<br/>(app.internal.example.com)"]
-        EKSZ["EKS 엔드포인트 /<br/>VPC Endpoint 프라이빗 DNS"]
-    end
-
-    HPOD -- "① cluster.local / 기타" --> HCDNS
-    HCDNS -- "② 사내·외부 이름" --> CORPDNS
-    NODEH -- "노드 자체 질의" --> CORPDNS
-    CORPDNS == "③ 조건부 포워딩<br/>*.eks.amazonaws.com,<br/>*.amazonaws.com, PHZ 도메인<br/>(VPN/DX)" ==> INEP
-    INEP --> R53
-    R53 --> PHZ
-    R53 --> EKSZ
-
-    CPOD -- "cluster.local / 기타" --> CCDNS
-    CCDNS -- "AWS·퍼블릭 이름" --> R53
-    R53 -- "corp.example.com" --> RULE
-    RULE --> OUTEP
-    OUTEP == "④ (VPN/DX)" ==> CORPDNS
-```
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/images/core-dns-hybrid-1.jpg)
 
 핵심은 두 가지입니다.
 
