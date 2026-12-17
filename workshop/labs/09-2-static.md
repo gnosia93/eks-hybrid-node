@@ -41,7 +41,7 @@ aws ec2 describe-route-tables --route-table-ids $(echo $EKS_RT_IDS) \
   --query 'RouteTables[].{RT:RouteTableId,Routes:Routes[?starts_with(DestinationCidrBlock, `"10.8"`)].[DestinationCidrBlock,TransitGatewayId]}' --output json
 
 # ② TGW 라우트 테이블
-TGW_RT=$(aws ec2 describe-transit-gateways --filters Name=tag:Name,Values=${CLUSTER_NAME}-tgw \
+TGW_RT=$(aws ec2 describe-transit-gateways --filters Name=tag:Name,Values=${CLUSTER_NAME}-tgw Name=state,Values=available \
   --query 'TransitGateways[0].Options.AssociationDefaultRouteTableId' --output text)
 aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $TGW_RT \
   --filters Name=type,Values=static,propagated \

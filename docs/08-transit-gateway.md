@@ -185,7 +185,7 @@ DX + VPN 백업 시 경로 우선순위: TGW 는 같은 프리픽스라면 일�
 ### 실습 중 확인해 볼 명령
 ```bash
 # TGW 라우트 테이블 조회
-TGW_RT=$(aws ec2 describe-transit-gateways --filters Name=tag:Name,Values=hybrid-workshop-tgw \
+TGW_RT=$(aws ec2 describe-transit-gateways --filters Name=tag:Name,Values=hybrid-workshop-tgw Name=state,Values=available \
   --query 'TransitGateways[0].Options.AssociationDefaultRouteTableId' --output text)
 aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $TGW_RT \
   --filters Name=state,Values=active --query 'Routes[].{CIDR:DestinationCidrBlock,Type:Type,Att:TransitGatewayAttachments[0].ResourceId}' --output table

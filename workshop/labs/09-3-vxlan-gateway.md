@@ -169,7 +169,9 @@ kubectl -n eks-hybrid-nodes-gateway logs $LEADER | grep -E "Remote VTEP added|Ro
 트래픽이 실제로 터널을 타는지 하이브리드 노드에서 확인:
 ```bash
 # node-1 에서 (다른 터미널에서 test-pod-routing.sh 실행)
-sudo tcpdump -ni ens5 udp port 8472 -c 6
+# 'net 10.0.0.0/16' = EKS VPC(게이트웨이) 쪽 VXLAN 만. 이 필터가 없으면 하이브리드 노드끼리의
+# Cilium 오버레이(health 체크 등, 10.80↔10.80, instance 4/6 같은 VNI)가 6개를 먼저 채울 수 있음
+sudo tcpdump -ni ens5 'udp port 8472 and net 10.0.0.0/16' -c 6
 ```
 실측 출력 (ALB → Pod, 바깥 헤더는 게이트웨이 10.0.1.226 ↔ 노드 10.80.1.8, VNI 2):
 ```

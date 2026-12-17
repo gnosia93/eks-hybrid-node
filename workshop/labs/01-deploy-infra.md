@@ -68,7 +68,7 @@ aws eks describe-cluster --name $CLUSTER_NAME \
 ## 5. 하이브리드 연결(TGW) 라우팅 확인
 
 ```bash
-TGW_RT=$(aws ec2 describe-transit-gateways --filters Name=tag:Name,Values=${CLUSTER_NAME}-tgw \
+TGW_RT=$(aws ec2 describe-transit-gateways --filters Name=tag:Name,Values=${CLUSTER_NAME}-tgw Name=state,Values=available \
   --query 'TransitGateways[0].Options.AssociationDefaultRouteTableId' --output text)
 
 aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id $TGW_RT \

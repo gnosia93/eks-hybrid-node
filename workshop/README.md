@@ -88,6 +88,8 @@ Lab 00~08 전체를 실제 AWS 계정에서 처음부터 끝까지 실행해 검
 
 2차 전체 재실행 (2026-12-17, Lab 00 → 09 → 08, 문서 코드 블록을 그대로 zsh 에서 실행): 위 결과 재현. 추가로 수정한 사항: Lab 03 scp 호스트 키 프롬프트(`StrictHostKeyChecking=accept-new`), Lab 05 원복이 patch 한 사이트 셀렉터를 지우지 못함, Lab 07 진단 블록의 `<mi-...>` placeholder 가 zsh 문법 오류, Lab 01 IMDS 확인 줄이 아무것도 출력하지 않음, 09-1 고정 neighbor 블록에 노드 IP 하드코딩, 09-4 SNAT 확인 블록이 한 터미널에서 순서대로 실행되지 않음. Lab 08 의 gateway 모드 정리 분기도 검증.
 
+3차 전체 재실행 (2026-12-17, 단일 러너 스크립트로 Lab 00 → 07 → 09-1~4 → 08 을 무수정 실행): 4개 모드 결과 매트릭스, BGP 광고 철회/복구·노드 장애(약 4~8초)·dynamic vs static neighbor(7/150 vs 0/150 실패), 게이트웨이 페일오버(52회 중 2회 실패) 모두 재현. 추가로 수정한 사항: 이전 destroy 로 `deleted` 상태인 TGW 가 같은 Name 태그로 남아 있으면 TGW 라우트 테이블 조회(Lab 01·09-2, docs/08)가 삭제된 TGW 를 집어 실패 → `Name=state,Values=available` 필터 추가. 09-3 tcpdump 가 하이브리드 노드 간 Cilium 오버레이 패킷으로 채워져 게이트웨이(VNI 2) 패킷이 안 보일 수 있음 → `net 10.0.0.0/16` 필터 추가.
+
 테스트 중 발견해 수정한 사항: Cilium 버전 업그레이드 시 `--reuse-values` 가 구버전 이미지 태그를 유지해 VTEP fatal(CrashLoop) → `--reset-then-reuse-values` 로 변경, gateway Lease holder 가 Pod 가 아닌 노드 이름, gateway 이미지에 `ip` 명령 없음, JMESPath 백틱 리터럴(`` `10.85` `` 이 숫자로 해석) 수정, dynamic BGP neighbor 는 Graceful Restart 로 경로가 유지되지 않음(고정 neighbor 비교 실험 추가), nginx 이미지에 `nc` 없음.
 
 테스트 중 발견해 수정한 사항: Hybrid Role 에 `eks:ListAccessEntries` 추가(최신 nodeadm 사전 검증), Service CIDR 명시(172.16.0.0/16), AWS 빌드 Cilium 차트로 변경, NAT 를 EKS VPC 하나로 통합(EIP 한도 대응), zsh 호환 명령(단어 분리·배열 인덱스), `crictl` → `ctr`, busybox TLS 한계 → `nc` 사용.
