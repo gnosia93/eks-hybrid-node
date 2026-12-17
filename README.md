@@ -43,6 +43,7 @@
 | 13 | [CNI 의 역할과 종류](docs/13-cni-overview.md) | CNI 스펙·호출 흐름, CNI 의 역할, 라우팅 방식, 주요 CNI 비교, Hybrid Nodes 에서의 선택 |
 | 14 | (비권장·참고) [SNAT(Node-level Masquerade) 가이드](docs/14-snat-masquerade-guide.md) | SNAT 방식에서 되는 것/안 되는 것(웹훅, ClusterIP/DNS, Prometheus scrape), **우회 방법**(hostNetwork·EndpointSlice·NLB), SNAT vs BGP 판단 기준 |
 | 15 | (비권장·참고) [온프렘 hostNetwork Ingress](docs/15-onprem-hostnetwork-ingress.md) | Ingress 컨트롤러가 Pod IP 로 보내는 이유, 프록시형 Ingress 를 온프렘에 hostNetwork 로 배치하는 **아키텍처**, 구성·방화벽·주의사항 |
+| 16 | [DNS 설계](docs/16-dns.md) | CoreDNS 배치(양쪽 + PreferClose), Route 53 Resolver 인바운드/아웃바운드, 온프렘 DNS 연동, NodeLocal DNSCache, **아키텍처 다이어그램**, 자주 겪는 문제 |
 
 
 ## 🎓 Advanced (`docs/advanced/`)

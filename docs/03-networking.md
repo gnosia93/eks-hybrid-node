@@ -216,6 +216,7 @@ flowchart LR
 - CoreDNS 는 클라우드/하이브리드 어디서든 실행 가능하지만, **하이브리드 Pod 의 DNS 질의가 VPN/DX 를 타지 않도록** 하이브리드 노드에도 CoreDNS 레플리카를 두는 것을 권장 (토폴로지 분산 + `trafficDistribution`/topology aware routing)
 - 사내 도메인 해석: CoreDNS `forward` 플러그인으로 사내 DNS 에 조건부 포워딩
 - 노드의 `/etc/resolv.conf` 가 사내 DNS 를 가리키는지 확인 (kubelet 이 Pod 의 upstream 으로 사용)
+- 상세 설계(아키텍처, Resolver 엔드포인트, NodeLocal DNSCache)는 [16. DNS 설계](16-dns.md) 참고
 
 ---
 이전: [02. 아키텍처](02-architecture.md) · 다음: [04. 보안 / IAM](04-security-iam.md)
