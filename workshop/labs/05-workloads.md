@@ -99,7 +99,12 @@ kubectl -n demo get pods -l app=burst -o wide --sort-by=.spec.nodeName
 ### 원복
 ```bash
 kubectl -n demo delete deploy burst
+# (b) 에서 patch 로 추가한 사이트 셀렉터 제거 (kubectl apply 만으로는 지워지지 않음)
+kubectl -n demo patch deploy onprem-web --type json \
+  -p '[{"op":"remove","path":"/spec/template/spec/nodeSelector/topology.kubernetes.io~1zone"}]'
 kubectl apply -f workshop/manifests/demo-app.yaml
+kubectl -n demo rollout status deploy/onprem-web
+kubectl -n demo get pods -o wide -l app=onprem-web    # 다시 두 노드에 1개씩
 ```
 
 ## ✅ 체크포인트

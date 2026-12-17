@@ -86,6 +86,8 @@ Lab 00~08 전체를 실제 AWS 계정에서 처음부터 끝까지 실행해 검
 | ③ VXLAN gateway (차트 1.0.0, Cilium 1.18.8-1 VTEP) | ✅ | 1~7 ✅, 페일오버 약 1~2초 |
 | ④ 라우팅 안 함 | ✅ | 1·2·3·7 ❌ / 4·5·6 ✅ (예상과 일치) |
 
+2차 전체 재실행 (2026-12-17, Lab 00 → 09 → 08, 문서 코드 블록을 그대로 zsh 에서 실행): 위 결과 재현. 추가로 수정한 사항: Lab 03 scp 호스트 키 프롬프트(`StrictHostKeyChecking=accept-new`), Lab 05 원복이 patch 한 사이트 셀렉터를 지우지 못함, Lab 07 진단 블록의 `<mi-...>` placeholder 가 zsh 문법 오류, Lab 01 IMDS 확인 줄이 아무것도 출력하지 않음, 09-1 고정 neighbor 블록에 노드 IP 하드코딩, 09-4 SNAT 확인 블록이 한 터미널에서 순서대로 실행되지 않음. Lab 08 의 gateway 모드 정리 분기도 검증.
+
 테스트 중 발견해 수정한 사항: Cilium 버전 업그레이드 시 `--reuse-values` 가 구버전 이미지 태그를 유지해 VTEP fatal(CrashLoop) → `--reset-then-reuse-values` 로 변경, gateway Lease holder 가 Pod 가 아닌 노드 이름, gateway 이미지에 `ip` 명령 없음, JMESPath 백틱 리터럴(`` `10.85` `` 이 숫자로 해석) 수정, dynamic BGP neighbor 는 Graceful Restart 로 경로가 유지되지 않음(고정 neighbor 비교 실험 추가), nginx 이미지에 `nc` 없음.
 
 테스트 중 발견해 수정한 사항: Hybrid Role 에 `eks:ListAccessEntries` 추가(최신 nodeadm 사전 검증), Service CIDR 명시(172.16.0.0/16), AWS 빌드 Cilium 차트로 변경, NAT 를 EKS VPC 하나로 통합(EIP 한도 대응), zsh 호환 명령(단어 분리·배열 인덱스), `crictl` → `ctr`, busybox TLS 한계 → `nc` 사용.

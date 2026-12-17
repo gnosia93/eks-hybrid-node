@@ -11,7 +11,7 @@ source workshop/scripts/env.sh
 cd workshop/terraform
 
 for ID in $(echo $HYBRID_INSTANCE_IDS); do   # $(echo) 는 zsh 에서도 단어 분리됨
-  scp -i hybrid-node-key.pem \
+  scp -i hybrid-node-key.pem -o StrictHostKeyChecking=accept-new \
     -o ProxyCommand="aws ec2-instance-connect open-tunnel --region $AWS_REGION --instance-id %h" \
     ../out/nodeConfig.yaml ../scripts/join-node.sh ubuntu@${ID}:~/
 done
@@ -77,7 +77,7 @@ mi-0a1b2c3d4e5f6a7b8   NotReady   <none>      10.80.1.xx        hybrid
 mi-0f9e8d7c6b5a4f3e2   NotReady   <none>      10.80.1.yy        hybrid
 ```
 
-SSM 콘솔(Fleet Manager) 또는 CLI 에서 관리형 인스턴스 확인:
+SSM 콘솔(Fleet Manager) 또는 CLI 에서 관리형 인스턴스 확인 (조인 직후에는 목록이 비어 있을 수 있음. 1~2분 뒤 다시 실행):
 ```bash
 aws ssm describe-instance-information --filters Key=ResourceType,Values=ManagedInstance \
   --query 'InstanceInformationList[].{Id:InstanceId,Name:Name,IP:IPAddress,Ping:PingStatus}' --output table

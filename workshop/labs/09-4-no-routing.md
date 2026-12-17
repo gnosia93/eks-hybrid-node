@@ -60,10 +60,12 @@ CLIENT=$(kubectl -n demo get pod -l app=cloud-client -o jsonpath='{.items[0].met
 CLIENT_IP=$(kubectl -n demo get pod $CLIENT -o jsonpath='{.status.podIP}')
 WEB=$(kubectl -n demo get pod -l app=onprem-web -o jsonpath='{.items[0].metadata.name}')
 
-# 클라우드 Pod(busybox)에서 1234 포트로 받기 (다른 터미널)
-kubectl -n demo exec $CLIENT -- nc -lp 1234 -w 10 -v
+# 클라우드 Pod(busybox)에서 1234 포트로 받기 (백그라운드)
+kubectl -n demo exec $CLIENT -- nc -lp 1234 -w 10 -v &
+sleep 3
 # 하이브리드 Pod(nginx 이미지에는 nc 가 없으므로 curl)로 접속
 kubectl -n demo exec $WEB -- curl -s -m 3 http://$CLIENT_IP:1234/
+wait
 ```
 실측 출력 (클라우드 쪽):
 ```

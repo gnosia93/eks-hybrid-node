@@ -194,7 +194,7 @@ aws ec2 describe-route-tables --route-table-ids $(echo $EKS_RT_IDS) \
   --query 'RouteTables[].Routes[?DestinationCidrBlock==`"'$REMOTE_POD_CIDR'"`].NetworkInterfaceId' --output text
 # ENI 가 새 리더 노드의 것으로 바뀜
 ```
-**관찰 (실측 2026-12-17)**: 리더 Pod 삭제 후 요청 80개 중 **1개만 실패**(약 1~2초)하고 회복했습니다 (공식 문서 기준 3~5초). 리더가 다른 AZ 노드로 바뀌면서 **VPC RT 두 개의 ENI 교체 + `CiliumVTEPConfig` 의 tunnelEndpoint 갱신**이 함께 일어납니다.
+**관찰 (실측 2026-12-17)**: 리더 Pod 삭제 후 0.5초 간격 요청 중 **1~2개만 실패**(2회 측정, 수 초 이내)하고 회복했습니다 (공식 문서 기준 3~5초). 리더가 다른 AZ 노드로 바뀌면서 **VPC RT 두 개의 ENI 교체 + `CiliumVTEPConfig` 의 tunnelEndpoint 갱신**이 함께 일어납니다.
 
 > 💡 MTU: VPC 는 점보 프레임(MTU 9001, MSS 8961)이고 TGW 첨부는 8500 까지라 VXLAN 50바이트가 더해지면 경계에 걸립니다. 워크샵에서 2MB 응답(Pod IP 직접, ALB 경유)은 정상 전송됐지만, 실환경 IPsec VPN(MTU≈1400) 위라면 별도 확인이 필요합니다.
 

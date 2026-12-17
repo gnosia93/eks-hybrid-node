@@ -113,7 +113,7 @@ ssh -i hybrid-node-key.pem -o ProxyCommand='aws ec2-instance-connect open-tunnel
 ```bash
 hostname                                   # onprem-node-1
 ip -4 addr show | grep inet                # 10.80.1.x
-curl -s -m 3 http://169.254.169.254/ || echo "IMDS 토큰 없이 접근 불가 (정상)"
+curl -s -m 3 -o /dev/null -w 'IMDS HTTP %{http_code}\n' http://169.254.169.254/latest/meta-data/   # 401 = 토큰 없이 접근 불가 (정상, IMDSv2 필수)
 aws sts get-caller-identity 2>&1 | head -1 # AWS 자격증명 없음 (정상) - aws cli 미설치일 수 있음
 ```
 > 이 서버에는 **IAM 인스턴스 프로파일이 없습니다.** 실제 온프레미스 서버처럼, AWS 자격증명은 Lab 02~03 의 SSM 하이브리드 활성화로만 받게 됩니다.

@@ -141,7 +141,7 @@ kubectl apply -f workshop/manifests/cilium-bgp.yaml
 
 ## 4. 피어링·경로 확인
 
-Cilium 쪽:
+Cilium 쪽 (리소스를 적용하고 10초쯤 지나야 `established` 가 됩니다. 바로 실행하면 `No resources found` / `active` 로 보일 수 있음):
 ```bash
 kubectl get ciliumbgpnodeconfigs
 for p in $(kubectl -n kube-system get pods -l k8s-app=cilium -o name); do
@@ -274,10 +274,15 @@ GR 협상 자체는 두 방식 모두 됩니다 (`show bgp neighbors <IP>` → `
 
 고정 neighbor 로 바꿔 보려면 (`listen range` 를 먼저 지워야 같은 IP 로 고정 neighbor 를 만들 수 있음):
 ```bash
+# 하이브리드 노드 IP 로 고정 neighbor 생성 (노드 IP 는 환경마다 다르므로 kubectl 로 조회)
+HN_IPS=$(kubectl get nodes -l eks.amazonaws.com/compute-type=hybrid \
+  -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}')
+NB=""; for ip in $(echo $HN_IPS); do NB="$NB -c 'neighbor $ip peer-group CILIUM'"; done
+echo "$NB"
 rtr "sudo vtysh -c 'conf t' -c 'router bgp 65000' \
-  -c 'no bgp listen range 10.80.1.0/24 peer-group CILIUM' \
-  -c 'neighbor 10.80.1.8 peer-group CILIUM' -c 'neighbor 10.80.1.56 peer-group CILIUM' -c 'end'"
-# IP 는 kubectl get nodes -o wide 의 하이브리드 노드 INTERNAL-IP
+  -c 'no bgp listen range 10.80.1.0/24 peer-group CILIUM' $NB -c 'end'"
+sleep 15
+rtr "sudo vtysh -c 'show bgp summary'" | grep 10.80.1     # '*' 표시(dynamic) 없이 Established + PfxRcd 1
 ```
 
 > 💡 **실환경 권장**: 노드 업그레이드·Cilium 업그레이드가 잦은 운영 환경이라면 라우터에 **노드별 고정 neighbor** 를 두는 편이 무중단입니다. 대신 노드를 추가할 때마다 네트워크팀이 neighbor 를 추가해야 합니다. 노드 증감이 잦아 dynamic neighbor 를 쓴다면, Cilium 업그레이드 시 수 초 단절을 감안하고 노드를 하나씩(`maxUnavailable: 1`) 롤링하세요.

@@ -10,7 +10,8 @@
 로컬:
 ```bash
 kubectl get nodes -o wide -L eks.amazonaws.com/compute-type,topology.kubernetes.io/zone
-kubectl describe node <mi-...> | sed -n '/Conditions/,/Addresses/p'
+HN=$(kubectl get nodes -l eks.amazonaws.com/compute-type=hybrid -o jsonpath='{.items[0].metadata.name}')
+kubectl describe node $HN | sed -n '/Conditions/,/Addresses/p'
 kubectl -n kube-system exec ds/cilium -- cilium status --brief
 aws ssm describe-instance-information --filters Key=ResourceType,Values=ManagedInstance \
   --query 'InstanceInformationList[].{Id:InstanceId,Ping:PingStatus,Agent:AgentVersion}' --output table
