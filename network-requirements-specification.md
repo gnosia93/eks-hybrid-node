@@ -18,6 +18,71 @@
 | API 엔드포인트 | Public 또는 Private 중 하나 (Public+Private 동시 사용 불가) | 가안: Private. 공용 DNS에서 VPC 사설 IP로 해석되므로 노드 → API server 트래픽이 사설 연결로 흐름 |
 | 프록시 | 사용 가능 | OS, containerd, kubelet, SSM agent, kube-proxy에 프록시 설정 |
 
+
+
+> [!IMPORTANT]
+> **IP 대역 디자인**
+>
+> EKS Hybrid Nodes의 온프렘 node·pod CIDR는 아래 주소 범위 안에서 골라야 한다. 이 범위를 벗어난 대역은 EKS 클러스터의 remote node network나 remote pod network로 등록할 수 없다.
+>
+> **허용 범위**
+>
+> | 구분 | 범위 | 성격 |
+> |---|---|---|
+> | RFC 1918 사설 대역 | 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 | 사내망에서 흔히 쓰는 사설 IP |
+> | RFC 6598 CGNAT 대역 | 100.64.0.0/10 (100.64.0.0 ~ 100.127.255.255) | 통신사 CGNAT용으로 예약된 공유 주소. 인터넷에서 라우팅되지 않음 |
+>
+> 범위 조건 외에 아래 조건도 함께 지켜야 한다.
+>
+> - node, pod, VPC, service CIDR는 서로 겹치면 안 된다.
+> - IPv4만 쓸 수 있다.
+>
+> **예시**
+>
+> | 설정 | 결과 | 이유 |
+> |---|---|---|
+> | node 10.80.0.0/24, pod 100.64.0.0/16 | 가능 | 둘 다 허용 범위 안에 있고 서로 겹치지 않음 |
+> | node 10.80.0.0/24, pod 10.80.0.0/16 | 불가 | pod 대역이 node 대역을 포함해 겹침 |
+> | pod 10.0.0.0/16, VPC 10.0.0.0/16 | 불가 | VPC CIDR와 겹침 |
+> | node 50.10.0.0/24 (사내망에서 쓰는 공인 대역) | 불가 | 허용 범위 밖 |
+>
+> **100.64.0.0/10을 쓰는 경우**
+>
+> pod는 IP를 많이 쓴다. 노드당 /25로 잡으면 노드 한 대가 주소 128개를 가져간다. 10.x 대역이 빠듯한 고객은 주소가 약 420만 개인 100.64.0.0/10을 pod CIDR로 쓸 수 있다.
+>
+> **주의할 점**
+>
+> - **pod CIDR 변경:** pod CIDR와 노드당 할당 크기(mask)는 Cilium 배포 후 바꾸지 않도록 안내돼 있다. 노드 증설 계획까지 감안해 처음부터 여유 있게 잡는다.
+> - **사내 공인 IP 대역:** 일부 대기업이나 금융사처럼 사내망 서버에 공인 IP 대역을 쓰는 고객이 있다. 이런 서버를 하이브리드 노드로 쓰려면 사설 대역 IP를 따로 마련해야 한다. 적격성 확인 단계에서 먼저 물어볼 항목이다.
+> - **100.64.0.0/10 기존 사용 여부:** 이 대역은 RFC 1918 사설 대역이 아니라 공유 대역이다. 그래서 고객망 어딘가에서 이미 쓰고 있을 수 있다. 통신사 CGNAT 구간, VPN이나 오버레이 솔루션, 다른 EKS 클러스터의 pod 대역(VPC CNI custom networking)이 그런 예다. 네트워크팀에 사용 여부를 확인한다.
+>
+> **설계 체크**
+>
+> - **service CIDR:** 명시적으로 지정한다. 지정하지 않으면 EKS가 기본값(10.100.0.0/16, 172.20.0.0/16)과 다른 대역을 고를 수 있다.
+> - **CIDR 개수 제한:** 클러스터당 remote node network와 remote pod network는 각각 최대 15개 CIDR까지 등록할 수 있다. 사이트가 여러 곳이면 사이트별 대역 배분을 미리 정한다.
+>
+> **출처**
+>
+> - [Prepare networking for hybrid nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-networking.html)
+> - [Amazon EKS Hybrid Nodes overview](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html)
+> - [Configure CNI for hybrid nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)
+> - [Create an Amazon EKS cluster with hybrid nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cluster-create.html)
+> - [RFC 1918](https://datatracker.ietf.org/doc/html/rfc1918)
+> - [RFC 6598](https://datatracker.ietf.org/doc/html/rfc6598)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ## 3. 라우팅 요건
 
 | 구간 | 필요한 경로 | 담당 |
