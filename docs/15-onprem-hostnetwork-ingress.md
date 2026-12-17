@@ -1,5 +1,14 @@
 # 15. 온프렘 hostNetwork Ingress – SNAT 방식에서 클라우드 → 온프렘 호출을 하나의 입구로 모으기
 
+> ⚠️ **운영 복잡도로 인해 권장하지 않음 – 참고 자료입니다.** 권장 구성은 Pod CIDR 을 **BGP 로 라우팅**하는 방식입니다([03장](03-networking.md)). 부득이 SNAT 방식을 써야 한다면 최소한 다음과 같이 구성합니다.
+>
+> 1. 웹훅류 애드온(LBC, cert-manager, metrics-server)은 **EC2 노드**에 둡니다.
+> 2. 온프렘 서버 2~3대에 **Ingress 를 hostNetwork 로** 띄우고, 앞에 Service 를 하나 둡니다.
+> 3. 모니터링 수집기는 **온프렘에** 두고 AMP 로 밀어 보냅니다(`remote_write`).
+> 4. CoreDNS 는 **클라우드·온프렘 양쪽에** 띄웁니다.
+>
+> 네트워크팀 요청은 "Ingress 서버 IP, TCP 443 인바운드 허용" 하나입니다. 이보다 우회가 늘어나면 BGP 로 전환하세요.
+
 [14장](14-snat-masquerade-guide.md)의 우회 방법 ①을 자세히 다룹니다. SNAT(Node-level Masquerade) 방식에서는 클라우드가 온프렘 **Pod IP** 로 찾아갈 수 없습니다. 이 장은 **프록시형 Ingress 컨트롤러를 온프렘(하이브리드) 노드에 hostNetwork 로 설치**해서, 클라우드 → 온프렘 호출을 **노드 IP 위의 입구 하나**로 모으는 구성을 설명합니다.
 
 ## 15.1 왜 필요한가

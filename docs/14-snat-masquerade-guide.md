@@ -1,5 +1,14 @@
 # 14. SNAT(Node-level Masquerade) 방식 – 되는 것, 안 되는 것, 우회 방법
 
+> ⚠️ **운영 복잡도로 인해 권장하지 않음 – 참고 자료입니다.** 권장 구성은 Pod CIDR 을 **BGP 로 라우팅**하는 방식입니다([03장](03-networking.md)). 부득이 SNAT 방식을 써야 한다면 최소한 다음과 같이 구성합니다.
+>
+> 1. 웹훅류 애드온(LBC, cert-manager, metrics-server)은 **EC2 노드**에 둡니다.
+> 2. 온프렘 서버 2~3대에 **Ingress 를 hostNetwork 로** 띄우고, 앞에 Service 를 하나 둡니다.
+> 3. 모니터링 수집기는 **온프렘에** 두고 AMP 로 밀어 보냅니다(`remote_write`).
+> 4. CoreDNS 는 **클라우드·온프렘 양쪽에** 띄웁니다.
+>
+> 네트워크팀 요청은 "Ingress 서버 IP, TCP 443 인바운드 허용" 하나입니다. 이보다 우회가 늘어나면 BGP 로 전환하세요.
+
 README 의 **3. Node-level Masquerade** 방식은 사내 라우터에 Pod CIDR 을 등록하지 않고, 온프레미스 Pod 가 밖으로 나갈 때 노드 IP 로 SNAT 하는 방식입니다. Cilium 기본값이라 **가장 쉽게 시작**할 수 있지만, 몇 가지 기능이 막힙니다. 이 장은 무엇이 왜 안 되는지, 어떻게 우회하는지 정리합니다.
 
 > 실습: [Lab 09-4 – 라우팅 안 함](../workshop/labs/09-4-no-routing.md) · Ingress 선택지: [10장](10-onprem-ingress.md) · 라우팅 방식 비교: [03장](03-networking.md)
