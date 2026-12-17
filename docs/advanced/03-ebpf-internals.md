@@ -29,6 +29,21 @@ iptables 가 "규칙 목록을 순서대로 확인"하는 방식이라면, eBPF 
 | ⓒ **TC (cilium_vxlan 등)** | 터널 송수신 | VXLAN 캡슐화·해제 |
 | ⓓ **TC / XDP (물리 NIC)** | 노드로 들어오는 외부 패킷 | NodePort·LB 처리, Masquerade(SNAT). XDP 는 드라이버 단에서 가장 먼저 처리(가속) |
 
+**실측(워크샵 하이브리드 노드, `bpftool net show`)** – 실제로 붙어 있는 프로그램입니다.
+
+```
+tc:
+ens5(2)            tcx/ingress cil_from_netdev      ← ⓓ 물리 NIC
+cilium_host(4)     tcx/ingress cil_to_host          ← 호스트 장치
+cilium_host(4)     tcx/egress  cil_from_host
+cilium_vxlan(5)    tcx/ingress cil_from_overlay     ← ⓒ 터널 수신
+cilium_vxlan(5)    tcx/egress  cil_to_overlay       ← ⓒ 터널 송신
+lxcd3b7e974290f(9) tcx/ingress cil_from_container   ← ⓑ Pod 가 보낸 패킷
+xdp:               (없음 – XDP 가속은 기본 비활성)
+```
+
+워크샵 기본값(`kubeProxyReplacement: "false"`)에서는 `cilium-dbg status --verbose` 에 `Socket LB: Disabled` 로 나오고 cgroup 소켓 훅도 붙지 않습니다. 이 경우 하이브리드 Pod 의 ClusterIP 변환은 ⓐ가 아니라 **ⓑ(lxc TC)** 에서 일어납니다.
+
 > **14장과 연결:** ClusterIP 변환이 **호출한 쪽 노드**(ⓐ 또는 ⓑ)에서 일어나기 때문에, 변환 결과인 Pod IP 로 가는 경로가 없으면 실패합니다. EC2 노드(VPC CNI)에서는 Cilium 대신 kube-proxy(iptables) 가 같은 역할을 합니다.
 
 ## A3.3 주요 BPF 맵
@@ -55,13 +70,13 @@ iptables 가 "규칙 목록을 순서대로 확인"하는 방식이라면, eBPF 
           → 정책 맵: (12345, TCP 8080, ingress) → 허용 ✅
 ```
 
-> 하이브리드 노드에서 클라우드 Pod(VPC CNI) IP 는 Cilium 이 관리하지 않으므로 **`world` 또는 CIDR 기반 Identity** 로 취급됩니다. 클라우드 Pod 를 레이블로 허용하는 정책은 하이브리드 쪽에서 기대대로 동작하지 않을 수 있으니, 이 구간은 CIDR 기반 규칙으로 설계합니다.
+> 하이브리드 노드에서 클라우드 Pod(VPC CNI) IP 는 Cilium 이 관리하지 않으므로 **`world` 또는 CIDR 기반 Identity** 로 취급됩니다. 실측에서도 `cilium-dbg bpf ipcache list` 에 VPC 쪽 IP 가 `identity=16777217`(로컬 CIDR Identity 범위)로 보였습니다. 클라우드 Pod 를 레이블로 허용하는 정책은 하이브리드 쪽에서 기대대로 동작하지 않을 수 있으니, 이 구간은 CIDR 기반 규칙으로 설계합니다.
 
 ## A3.5 패킷 경로 따라가기 – 하이브리드 Pod A → 다른 노드의 Pod B (VXLAN)
 
 ```
 [노드1] Pod A (10.244.1.5) ── 목적지 svc ClusterIP
-  ⓐ 소켓 LB: ClusterIP → Pod B 10.244.2.8 로 변환 (connect 시점)
+  ⓐ 소켓 LB: ClusterIP → Pod B 10.244.2.8 로 변환 (connect 시점, KPR 사용 시. 아니면 ⓑ에서 변환)
   ⓑ lxc TC: Egress 정책 확인 → ipcache 조회: 10.244.2.8 은 노드2(192.168.10.22) 소속
   ⓒ cilium_vxlan: 바깥 헤더 [192.168.10.21 → 192.168.10.22, UDP 8472] 로 캡슐화
   ⓓ 물리 NIC → 사내망
@@ -83,6 +98,6 @@ iptables 가 "규칙 목록을 순서대로 확인"하는 방식이라면, eBPF 
 ## A3.7 더 깊이 보기
 
 - `cilium-dbg monitor -v` : 패킷이 어떤 BPF 프로그램 단계를 지나는지 추적 이벤트
-- `bpftool prog show` / `bpftool net show` : 노드에 붙은 BPF 프로그램과 훅 위치 (호스트에서)
+- `bpftool prog show` / `bpftool net show` / `bpftool cgroup tree /run/cilium/cgroupv2` : 붙어 있는 BPF 프로그램과 훅 위치. 노드(Ubuntu)에는 없으므로 **Cilium 에이전트 컨테이너 안의 `bpftool`** 을 씁니다 (`kubectl -n kube-system exec <cilium-pod> -c cilium-agent -- bpftool net show`)
 - Cilium Docs – eBPF Datapath: https://docs.cilium.io/en/stable/network/ebpf/
 - Cilium Docs – Life of a Packet: https://docs.cilium.io/en/stable/network/ebpf/lifeofapacket/

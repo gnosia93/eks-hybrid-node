@@ -72,7 +72,7 @@ Direct Routing 방식에서 BGP 는 **두 군데**에 있습니다. 둘을 구�
 |---|---|---|
 | 노드가 **갑자기 죽음** (전원·커널 패닉) | 라우터의 **Hold Timer 만료 후** (Cilium 기본 Hold 90초 / Keepalive 30초) | 타이머 단축 (예: Hold 9 / Keepalive 3), 또는 라우터 쪽 BFD (Cilium 지원 여부는 버전 확인) |
 | 노드를 **정상 종료**(drain 후 shutdown) | 세션이 정상 종료되며 즉시 철회 | – |
-| **Cilium 에이전트 재시작** (업그레이드 등) | Graceful Restart 가 없으면 세션이 끊겨 경로가 잠시 빠짐 | `CiliumBGPPeerConfig` 에 **Graceful Restart** 활성화 – 재시작 동안 라우터가 경로 유지 |
+| **Cilium 에이전트 재시작** (업그레이드 등) | Graceful Restart 가 없으면 세션이 끊겨 경로가 잠시 빠짐 | `CiliumBGPPeerConfig` 에 **Graceful Restart** 활성화 **+ 라우터에서 노드별 고정 neighbor** – 재시작 동안 라우터가 경로 유지 |
 
 ```yaml
 apiVersion: cilium.io/v2
@@ -91,6 +91,10 @@ spec:
     advertisements:
       matchLabels: { advertise: bgp }
 ```
+
+> ⚠️ **실측(2026-12-17, 워크샵 FRR + Cilium 1.18.5-0):**
+> - 노드에서 TCP 179 를 차단하자 **약 8초**(Hold 9초) 만에 그 노드의 /25 가 라우터에서 빠졌고, 다른 노드 경로는 영향이 없었습니다.
+> - Graceful Restart 를 켠 상태에서 Cilium 에이전트 Pod 를 재시작하자 **경로가 약 10초 동안 빠졌다가** 다시 들어왔습니다. 라우터가 `bgp listen range`(동적 이웃)로 피어링하면 세션이 끊길 때 피어 자체를 지우기 때문에 Graceful Restart 가 경로를 붙잡지 못합니다. **무중단 재시작이 중요하면 라우터에 노드별 고정 neighbor 를 설정**하세요(노드 추가 시 라우터 설정 변경이 필요해지는 트레이드오프).
 
 > 타이머를 너무 짧게 하면 일시적인 지연에도 세션이 흔들립니다(flapping). 라우터와 같은 값으로 맞추고, 운영 중 세션 리셋 횟수를 모니터링하세요.
 
@@ -114,17 +118,22 @@ cilium bgp routes advertised ipv4 unicast          # 광고 중인 경로
 cilium bgp routes available ipv4 unicast           # 로컬 RIB
 
 # Kubernetes 리소스 상태
-kubectl get ciliumbgpnodeconfigs -o yaml           # 노드별 실제 적용된 BGP 설정과 상태
+kubectl get ciliumbgpnodeconfig <node> -o jsonpath='{.status}'   # peeringState, 실제 적용된 타이머(appliedHoldTimeSeconds) 등
+
+# 에이전트 안에서 (cilium CLI 가 없을 때)
+kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg bgp peers
 kubectl get ciliumnode <node> -o jsonpath='{.spec.ipam.podCIDRs}'   # 이 노드가 광고해야 할 PodCIDR
 ```
 
 라우터 쪽에서는 (벤더별 명령) **이웃 상태**, **수신 경로가 필터를 통과했는지**, **AWS 로 요약 경로가 나가는지**를 확인합니다. AWS 쪽은 TGW 라우트 테이블의 propagated 경로와 DX/VPN BGP 상태를 봅니다.
+
+> 위 명령은 워크샵 환경(BGP 모드)에서 모두 동작을 확인했습니다 (2026-12-17).
 
 ## A2.7 운영 체크리스트
 
 - [ ] 라우터 수신 prefix 필터 / 기본 경로 거부 / max-prefix
 - [ ] AWS 방향 요약 경로 + 라우터 null route
 - [ ] DX·VPN 경로 한도 대비 광고 경로 수 확인
-- [ ] 타이머 값 라우터와 일치, Graceful Restart 활성화
+- [ ] 타이머 값 라우터와 일치, Graceful Restart 활성화 (동적 이웃이면 효과 없음 – 고정 neighbor 검토)
 - [ ] BGP 세션 상태·리셋 횟수 모니터링 알람
 - [ ] 노드 교체 시 새 PodCIDR 이 광고되는지 확인 절차
