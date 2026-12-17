@@ -105,4 +105,5 @@
 ![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/images/k8s-nodeport.jpg)
 
 
-
+### iptable vs cillium ###
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/images/iptable-cillium.jpg)
