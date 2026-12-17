@@ -280,12 +280,12 @@ Hybrid Nodes 에서는 **"노드 안 → 노드 간 → 회선"** 세 구간을 
 
 | 항목 | 측정 결과 경향 | 출처 |
 |---|---|---|
-| **eBPF Host Routing vs Legacy** | Legacy(iptables 경유)는 노드 간 직접 통신(베이스라인)보다 처리량이 낮고 지연이 큼. eBPF Host Routing 은 **베이스라인에 근접** | Cilium Docs – CNI Performance Benchmark |
-| **VXLAN vs Native Routing** | 터널 모드는 캡슐화 비용으로 처리량이 낮고 CPU 사용률이 높음. 차이는 NIC 오프로드 지원 여부에 따라 달라짐 | Cilium Docs – CNI Performance Benchmark |
-| **Sidecar-free / eBPF vs iptables 정책** | 정책 수가 늘어도 eBPF 는 조회 비용이 거의 일정함 | 출처 확인 필요 (CNI Performance Benchmark 페이지에는 정책 확장 결과 없음) |
-| **kube-proxy(iptables) vs eBPF 서비스 LB** | 서비스 수가 수천 개 이상이면 iptables 는 지연·규칙 갱신 시간이 크게 증가, eBPF 는 일정함 | Cilium Docs / Isovalent 블로그 |
-| **netkit** (veth 대체) | Pod 네트워크가 **호스트 네트워크 수준의 처리량/지연**에 근접 | Isovalent 블로그 – Cilium netkit (Cilium 1.16) |
-| **BIG TCP** | 큰 GSO/GRO 패킷으로 패킷당 처리 비용을 줄여 **100G 급 NIC 에서 처리량 향상, 지연 감소** | Cilium Docs – BIG TCP, Isovalent 블로그 |
+| **eBPF Host Routing vs Legacy** | Legacy(iptables 경유)는 노드 간 직접 통신(베이스라인)보다 처리량이 낮고 지연이 큼. eBPF Host Routing 은 **베이스라인에 근접** (최신 커널에서는 베이스라인을 넘기도 함) | [Cilium Docs – CNI Performance Benchmark](https://docs.cilium.io/en/stable/operations/performance/benchmark/), [Tuning Guide](https://docs.cilium.io/en/stable/operations/performance/tuning/) |
+| **VXLAN vs Native Routing** | 터널 모드는 캡슐화 비용으로 처리량이 낮고 CPU 사용률이 높음. 차이는 NIC 오프로드 지원 여부에 따라 달라짐 | 출처 확인 필요 (CNI Performance Benchmark 페이지에는 터널 모드 결과 없음) |
+| **정책 계산 확장성** | ingress/egress 규칙 1,000개 + identity 3,000개에서도 L3 정책 계산이 약 2ms (컨트롤 플레인 계산 기준, 패킷 단위 조회 비용 측정 아님) | [Cilium 1.6 릴리스 블로그](https://cilium.io/blog/2019/08/20/cilium-16/) |
+| **kube-proxy(iptables) vs eBPF 서비스 LB** | 서비스 수가 늘면 iptables 는 지연·규칙 갱신 시간이 증가(서비스 2만 개 규칙 설치 총 5시간 사례), eBPF 는 서비스 수와 무관. 서비스 1만 개에서 CPU 증가: iptables ≈ 코어의 35%, IPVS ≈ 8% (keepalive 없는 최악 조건) | [Cilium 1.6 릴리스 블로그](https://cilium.io/blog/2019/08/20/cilium-16/), [Cilium 블로그 – Why is the kernel community replacing iptables](https://cilium.io/blog/2018/04/17/why-is-the-kernel-community-replacing-iptables), [Tigera – Comparing kube-proxy modes](https://www.tigera.io/blog/comparing-kube-proxy-modes-iptables-or-ipvs/) |
+| **netkit** (veth 대체) | Pod 네트워크가 **호스트 네트워크 수준의 처리량/지연**에 도달 (veth 대비 약 35% 성능 저하 해소) | [Isovalent 블로그 – Cilium netkit (Cilium 1.16)](https://isovalent.com/blog/post/cilium-netkit-a-new-container-networking-paradigm-for-the-ai-era/) |
+| **BIG TCP** | 큰 GSO/GRO 패킷으로 패킷당 처리 비용을 줄여 **100G 급 NIC 에서 처리량 향상, 지연 감소**. Isovalent 랩 측정: TPS +42%, Pod 간 p99 지연 2.2배 감소, 샘플 앱 처리량 +15% | [Cilium Tuning Guide – BIG TCP](https://docs.cilium.io/en/stable/operations/performance/tuning/), [Isovalent 블로그 – BIG TCP on Cilium](https://isovalent.com/blog/post/big-tcp-on-cilium/) |
 
 참고 링크:
 - Cilium CNI Performance Benchmark: https://docs.cilium.io/en/stable/operations/performance/benchmark/

@@ -193,28 +193,35 @@ EKS 클러스터의 기본 네트워크 구성은 **`AWS VPC CNI` (파드 IP 할
 
 ### 8.3 서비스 규모별 성능 수치 (참고치)
 
-> 아래 비교는 **상대적 경향**이며, 커널·인스턴스·워크로드에 따라 크게 달라집니다. 실제 판단은 [10.3](#103-현재-클러스터-iptables-병목-진단-지표) 의 지표로 직접 측정하세요.
+> 아래 비교는 **상대적 경향**이며, 수치는 출처가 확인된 것만 [출처 번호]와 함께 적었습니다. 커널·인스턴스·워크로드에 따라 크게 달라집니다. 실제 판단은 [10.3](#103-현재-클러스터-iptables-병목-진단-지표) 의 지표로 직접 측정하세요.
 
 | 비교 지표 | `kube-proxy` (`iptables` 모드) | `kube-proxy` (`IPVS` 모드) | Cilium (`kube-proxy` 대체 / eBPF) |
 | :--- | :--- | :--- | :--- |
 | **데이터 구조** | 순차 리스트 (Sequential List) | 해시 테이블 (Hash Table) | eBPF 맵 (Hash Table) |
 | **경로 탐색 시간 복잡도** | **O(N)** (서비스가 늘어날수록 선형적으로 느려짐) | **O(1)** (서비스 수와 무관하게 일정) | **O(1)** (커널 eBPF 해시 맵 즉시 조회) |
-| **대규모 서비스 규칙 갱신** | 느림 (대량 `iptables-restore` 병목, 1.28+ 는 변경분만 부분 동기화) | 빠름 (증분 업데이트 가능) | 빠름 (원자적 맵 업데이트) |
-| **대규모 서비스 CPU 부하** | 가장 높음 (순차 탐색 및 커널 락 발생) | 중간 (해시 탐색이나 넷필터 훅 통과) | 가장 낮음 (`iptables`/netfilter 체인 우회) |
-| **평균 지연 시간 (P99 Latency)** | 가장 높음 (서비스 규모에 비례해 꼬리 지연 급증) | 중간 (넷필터 및 연결 추적 오버헤드 존재) | **가장 낮음** |
+| **대규모 서비스 규칙 갱신** | 느림 – 규칙 추가 시 전체 목록을 교체하는 구조로, **서비스 2만 개(규칙 16만 개) 설치에 총 5시간** 사례 [1]. 1.28+ 는 변경분만 부분 동기화 [2] | 빠름 (증분 업데이트 가능) | 빠름 – 개별 서비스 변경만 반영 [3] |
+| **대규모 서비스 CPU 부하** | 가장 높음 – **서비스 1만 개(백엔드 10만 개)에서 CPU 증가 ≈ 코어의 35%** [4] | 중간 – 같은 조건에서 **≈ 코어의 8%** [4] | 가장 낮음 (`iptables`/netfilter 체인 우회, 출처 수치 없음) |
+| **평균 지연 시간 (P99 Latency)** | 가장 높음 (서비스 규모에 비례해 꼬리 지연 급증) | 중간 (넷필터 및 연결 추적 오버헤드 존재) | **가장 낮음** – 서비스 수와 무관하게 일정 [3] |
 | **로드밸런싱 및 가속** | 랜덤(확률 기반)만 지원 | 라운드 로빈, 최소 연결 등 다양함 | **XDP(드라이버 레벨) + DSR** 및 소켓 레벨 직결 지원 |
+
+**출처**
+1. Cilium 블로그, "Why is the kernel community replacing iptables with BPF?" (2018-04-17) – Huawei KubeCon EU 2017 발표 "Scale Kubernetes to Support 50,000 Services" 인용: https://cilium.io/blog/2018/04/17/why-is-the-kernel-community-replacing-iptables (발표 영상: https://www.youtube.com/watch?v=4-pawkiazEg)
+2. KEP-3453 "Minimize iptables-restore input size" (v1.28 GA): https://github.com/kubernetes/enhancements/tree/master/keps/sig-network/3453-minimize-iptables-restore
+3. Cilium 1.6 릴리스 블로그 (2019-08-20) – kube-proxy(iptables) 대비 eBPF 서비스 지연 비교, "the eBPF service implementation does not depend on number of services": https://cilium.io/blog/2019/08/20/cilium-16/
+4. Tigera 블로그, "Comparing kube-proxy modes: iptables or IPVS?" (2019-04-18) – 조건: 1,000 req/s, 서비스당 파드 10개, keepalive 없음(요청마다 새 연결, 최악 조건): https://www.tigera.io/blog/comparing-kube-proxy-modes-iptables-or-ipvs/
 
 ---
 
 ## 9. 벤치마크 테스트 조건 및 AWS EKS(Nitro) 실측 인사이트
 
-### 9.1 Cilium 공식 & CNCF 표준 벤치마크 조건
-* **하드웨어:** 베어메탈 서버 (AMD Ryzen 9 3950X, 128GB RAM, Intel E810 100Gbps NIC, Linux 5.10+ 커널)
+### 9.1 Cilium 공식 CNI 벤치마크 조건
+* **출처:** Cilium Docs – CNI Performance Benchmark (Cilium 1.9.6 / Calico 3.17.3 기준): https://docs.cilium.io/en/stable/operations/performance/benchmark/
+* **하드웨어:** 100Gbit/s 로 직결(back-to-back)한 베어메탈 2대 (AMD Ryzen 9 3950X 16C/32T, 128GB RAM, Intel E810-CQDA2 100Gbps NIC, Linux 5.10 LTS 커널)
 * **측정 도구 (`netperf`):**
   * `TCP_RR`: 단일 연결에서 작은 패킷 왕복으로 순수 지연 시간(Latency) 및 초당 요청 처리량 측정
-  * `TCP_CRR`: 매 요청마다 TCP 연결 수립·해제를 반복하여 로드밸런서 및 Conntrack 처리 한계 측정
+  * `TCP_CRR`: 매 요청마다 TCP 연결 수립·해제를 반복하여 새 연결 처리 효율 측정
   * `TCP_STREAM`: 대용량 단방향 스트림으로 100Gbps 대역폭 처리량 및 CPU 사용률 측정
-* **주의사항:** 공식 벤치마크는 VXLAN 오버레이를 끈 **Direct Routing** 기준이며, 오버레이 사용 시 캡슐화로 인해 처리량이 낮아집니다.
+* **주의사항:** 공개된 결과에는 VXLAN 터널 모드 결과가 없습니다(재현 방법에만 터널 옵션 안내). 오버레이 사용 시 캡슐화 오버헤드로 처리량이 낮아질 수 있으므로 직접 측정하세요.
 
 ### 9.2 AWS EKS(Nitro 시스템) 환경 벤치마크 특징
 * **일반 L3/L4 통신 우위 (AWS VPC CNI):** EKS 환경에서는 파드 ENI가 **AWS Nitro 전용 ASIC 하드웨어 칩**과 직접 바인딩되므로, 중소규모 일반 트래픽에서는 이중 캡슐화가 없는 AWS VPC CNI가 기본 VXLAN 모드의 Cilium보다 오히려 낮은 지연 시간을 보입니다.
