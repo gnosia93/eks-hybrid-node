@@ -44,6 +44,7 @@
 | 14 | (비권장·참고) [SNAT(Node-level Masquerade) 가이드](docs/14-snat-masquerade-guide.md) | SNAT 방식에서 되는 것/안 되는 것(웹훅, ClusterIP/DNS, Prometheus scrape), **우회 방법**(hostNetwork·EndpointSlice·NLB), SNAT vs BGP 판단 기준 |
 | 15 | (비권장·참고) [온프렘 hostNetwork Ingress](docs/15-onprem-hostnetwork-ingress.md) | Ingress 컨트롤러가 Pod IP 로 보내는 이유, 프록시형 Ingress 를 온프렘에 hostNetwork 로 배치하는 **아키텍처**, 구성·방화벽·주의사항 |
 | 16 | [DNS 설계](docs/16-dns.md) | CoreDNS 배치(양쪽 + PreferClose), Route 53 Resolver 인바운드/아웃바운드, 온프렘 DNS 연동, NodeLocal DNSCache, **아키텍처 다이어그램**, 자주 겪는 문제 |
+| 17 | [온프렘 자원 접근](docs/17-onprem-backend-access.md) | 하이브리드 노드 → 온프렘 DB·SAN/NAS·오브젝트 스토리지·사내 웹서버, 출발지 IP, **방화벽·DB 접근제어 통과**, 단절 시 동작, 체크리스트 |
 
 
 ## 🎓 Advanced (`docs/advanced/`)
