@@ -44,7 +44,6 @@
 | 14 | (비권장·참고) [SNAT(Node-level Masquerade) 가이드](docs/14-snat-masquerade-guide.md) | SNAT 방식에서 되는 것/안 되는 것(웹훅, ClusterIP/DNS, Prometheus scrape), **우회 방법**(hostNetwork·EndpointSlice·NLB), SNAT vs BGP 판단 기준 |
 | 15 | (비권장·참고) [온프렘 hostNetwork Ingress](docs/15-onprem-hostnetwork-ingress.md) | Ingress 컨트롤러가 Pod IP 로 보내는 이유, 프록시형 Ingress 를 온프렘에 hostNetwork 로 배치하는 **아키텍처**, 구성·방화벽·주의사항 |
 
-📊 **발표자료**: [pptx/EKS-Hybrid-Nodes.pptx](pptx/EKS-Hybrid-Nodes.pptx) (생성: `cd pptx/build && npm install && npm run build`, 디자인·QA 가이드: `.claude/skills/pptx`)
 
 ## 🛠 워크샵 (`workshop/`)
 
