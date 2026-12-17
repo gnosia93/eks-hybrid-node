@@ -48,3 +48,32 @@ output "ssh_commands" {
     "ssh -i hybrid-node-key.pem -o ProxyCommand='aws ec2-instance-connect open-tunnel --region ${var.region} --instance-id %h' ubuntu@${i.id}"
   ]
 }
+
+output "pod_routing_mode" {
+  value = var.pod_routing_mode
+}
+
+output "eks_vpc_cidr" {
+  value = var.eks_vpc_cidr
+}
+
+output "eks_route_table_ids" {
+  description = "EKS VPC 라우트 테이블 (gateway 모드에서 Hybrid Nodes gateway 가 Pod CIDR 라우트를 씀)"
+  value       = local.eks_rt_ids
+}
+
+output "bgp_router_ip" {
+  value = local.bgp_enabled ? local.bgp_router_ip : null
+}
+
+output "bgp_router_instance_id" {
+  value = one(aws_instance.bgp_router[*].id)
+}
+
+output "bgp_asns" {
+  value = { router = var.bgp_router_asn, cilium = var.bgp_cilium_asn }
+}
+
+output "bgp_router_ssh" {
+  value = local.bgp_enabled ? "ssh -i hybrid-node-key.pem -o ProxyCommand='aws ec2-instance-connect open-tunnel --region ${var.region} --instance-id %h' ubuntu@${aws_instance.bgp_router[0].id}" : null
+}

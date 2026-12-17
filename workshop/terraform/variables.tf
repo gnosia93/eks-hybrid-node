@@ -67,3 +67,45 @@ variable "cloud_node_instance_type" {
   type    = string
   default = "t3.medium"
 }
+
+# ---------------------------------------------------------------------------
+# Pod CIDR 라우팅 모드 (Lab 09 에서 4가지 방식을 바꿔가며 비교)
+#   static  : (기본값, Lab 04) VPC 라우트 테이블에 노드별 PodCIDR 정적 라우트 (add-pod-routes.sh)
+#   bgp     : 가상 온프레미스 라우터(FRRouting EC2) ↔ Cilium BGP 로 PodCIDR 동적 학습
+#   gateway : EKS Hybrid Nodes gateway (VPC 안의 EC2 게이트웨이 ↔ 하이브리드 노드 VXLAN 터널)
+#   none    : Pod CIDR 라우팅 안 함 (Pod 트래픽은 노드 IP 로 SNAT, 인바운드 Pod 접근 불가)
+# ---------------------------------------------------------------------------
+variable "pod_routing_mode" {
+  description = "Pod CIDR 라우팅 모드: static | bgp | gateway | none"
+  type        = string
+  default     = "static"
+
+  validation {
+    condition     = contains(["static", "bgp", "gateway", "none"], var.pod_routing_mode)
+    error_message = "pod_routing_mode 는 static, bgp, gateway, none 중 하나여야 합니다."
+  }
+}
+
+variable "bgp_router_asn" {
+  description = "[bgp] 가상 온프레미스 라우터(FRR) ASN"
+  type        = number
+  default     = 65000
+}
+
+variable "bgp_cilium_asn" {
+  description = "[bgp] 하이브리드 노드(Cilium BGP) ASN"
+  type        = number
+  default     = 65001
+}
+
+variable "bgp_router_instance_type" {
+  description = "[bgp] FRR 라우터 EC2 타입"
+  type        = string
+  default     = "t3.small"
+}
+
+variable "gateway_node_instance_type" {
+  description = "[gateway] Hybrid Nodes gateway 노드 타입 (운영에서는 c/m/r 5세대 이상 권장)"
+  type        = string
+  default     = "t3.medium"
+}

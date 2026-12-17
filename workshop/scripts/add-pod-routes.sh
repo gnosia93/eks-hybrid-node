@@ -10,6 +10,12 @@
 set -euo pipefail
 : "${AWS_REGION:?source env.sh first}" "${ONPREM_RT_IDS:?}"
 
+# static 모드 전용: 다른 모드에서 /25 라우트를 넣으면 longest-prefix 로 BGP/gateway 경로보다 우선해 실험이 왜곡됨
+if [ "${POD_ROUTING_MODE:-static}" != "static" ]; then
+  echo "POD_ROUTING_MODE=${POD_ROUTING_MODE} 입니다. 이 스크립트는 static 모드 전용입니다 (Lab 09 참고)." >&2
+  exit 1
+fi
+
 kubectl get ciliumnodes -o json | jq -r '
   .items[]
   | . as $n

@@ -1,0 +1,54 @@
+#!/bin/bash
+# 가상 온프레미스 라우터 (FRRouting) 부트스트랩 - terraform/routing-modes.tf 에서 렌더링
+set -euxo pipefail
+hostnamectl set-hostname onprem-router
+
+# 1) 라우터로 동작: 포워딩 ON, ICMP redirect OFF (같은 서브넷 노드로 되돌려 보내는 경로)
+cat >/etc/sysctl.d/99-router.conf <<'SYSCTL'
+net.ipv4.ip_forward=1
+net.ipv4.conf.all.send_redirects=0
+net.ipv4.conf.default.send_redirects=0
+SYSCTL
+sysctl --system
+for f in /proc/sys/net/ipv4/conf/*/send_redirects; do echo 0 > "$f"; done
+
+# 2) FRR 설치 (인터넷 경로: TGW -> EKS VPC NAT. 첨부 직후에는 잠시 실패할 수 있어 재시도)
+export DEBIAN_FRONTEND=noninteractive
+for i in $(seq 1 30); do
+  apt-get update && apt-get install -y frr && break
+  sleep 10
+done
+sed -i 's/^bgpd=no/bgpd=yes/' /etc/frr/daemons
+
+# 3) BGP 설정 - Cisco IOS 와 거의 같은 문법 (sudo vtysh 로 확인)
+cat >/etc/frr/frr.conf <<'FRR'
+frr defaults traditional
+hostname onprem-router
+log syslog informational
+service integrated-vtysh-config
+!
+! 하이브리드 노드가 광고하는 PodCIDR 만 수용 (/16 범위 안, /${pod_mask_max} 까지)
+ip prefix-list HYBRID-POD-IN seq 10 permit ${pod_cidr} le ${pod_mask_max}
+ip prefix-list DENY-ALL seq 10 deny any
+!
+router bgp ${router_asn}
+ bgp router-id ${router_ip}
+ no bgp ebgp-requires-policy
+ bgp log-neighbor-changes
+ neighbor CILIUM peer-group
+ neighbor CILIUM remote-as ${cilium_asn}
+ neighbor CILIUM timers 3 9
+ ! 노드 서브넷의 어느 노드든 동적 피어로 수용 (노드 추가 시 라우터 설정 변경 불필요)
+ bgp listen range ${node_subnet} peer-group CILIUM
+ !
+ address-family ipv4 unicast
+  neighbor CILIUM prefix-list HYBRID-POD-IN in
+  neighbor CILIUM prefix-list DENY-ALL out
+ exit-address-family
+!
+line vty
+!
+FRR
+chown frr:frr /etc/frr/frr.conf
+systemctl enable frr
+systemctl restart frr

@@ -81,6 +81,7 @@ added   10.85.0.128/25 -> i-0bbb... (mi-0f9e.../10.80.1.20) in rtb-...
 helm upgrade cilium oci://public.ecr.aws/eks/cilium/cilium --version $CILIUM_VERSION -n kube-system --reuse-values --set bgpControlPlane.enabled=true
 # 이후 CiliumBGPClusterConfig / PeerConfig / Advertisement 적용 (docs/03-networking.md 3.4 참고)
 ```
+> 🧪 이 워크샵에서도 직접 해 볼 수 있습니다. [Lab 09](09-routing-modes.md) 에서 **BGP(FRRouting 라우터) · Static · VXLAN gateway · 라우팅 안 함** 4가지 방식을 바꿔가며 비교합니다.
 
 ## 5. 연결성 테스트
 

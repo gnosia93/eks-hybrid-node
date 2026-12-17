@@ -212,7 +212,7 @@ aws ec2 describe-transit-gateway-attachments --query 'TransitGatewayAttachments[
 | 1 | **Site-to-Site VPN 첨부** | VPC 첨부 (onprem VPC ↔ TGW) | Customer Gateway(온프레미스 라우터/방화벽)가 없음 | 터널 2개 Up, IKE/IPsec 파라미터, 터널 하나 다운 시 무중단 |
 | 2 | **Direct Connect** (DXGW + Transit VIF) | VPC 첨부 | 물리 전용선·로케이션 필요 | VIF BGP 세션, MACsec, 회선/로케이션 장애 |
 | 3 | **BGP 경로 전파** (온프레미스 → TGW) | VPC CIDR 자동 전파 + Pod CIDR **정적 라우트** | BGP 를 말하는 온프레미스 라우터가 없음 | Node/Pod CIDR 광고, 프리픽스 필터, 최대 경로 수 |
-| 4 | **Cilium BGP Control Plane** (노드 ↔ ToR) | `add-pod-routes.sh` 로 VPC 라우트 테이블에 정적 라우트 | VPC 라우터는 BGP 피어링을 지원하지 않음 | 노드별 PodCIDR 광고, 노드 추가·삭제 시 경로 자동 반영 |
+| 4 | **Cilium BGP Control Plane** (노드 ↔ ToR) | 기본: `add-pod-routes.sh` 정적 라우트. **[Lab 09-1](../workshop/labs/09-1-bgp-frr.md) 에서 FRRouting EC2 를 ToR 로 써서 테스트 가능** | VPC 라우터는 BGP 피어링을 지원하지 않음 (FRR 로 우회) | 고객 라우터 기종별 설정(dynamic neighbor, prefix-list), 실제 L3 토폴로지 |
 | 5 | **DX 우선 / VPN 백업 페일오버, ECMP** | 없음 (단일 경로) | 회선이 하나뿐 | 경로 우선순위, 페일오버 시간, 그동안 노드 상태 변화 |
 | 6 | **실제 WAN 특성** | 리전 내부 TGW (지연 < 1ms, MTU 8500) | WAN 지연·대역폭 제한이 없음 | RTT ≤ 200ms, 대역폭 ≥ 100Mbps, **IPsec MTU(≈1400) + VXLAN 오버헤드**, PMTUD |
 | 7 | **Private 엔드포인트 + Route 53 Resolver 포워딩** | Public 엔드포인트 + NAT | 사내 DNS 서버가 없음 | 사내 DNS 조건부 포워딩, 노드 → 클러스터 ENI 443 |
@@ -225,7 +225,7 @@ aws ec2 describe-transit-gateway-attachments --query 'TransitGatewayAttachments[
 ### 실환경 검증을 위한 단계적 접근
 1. **PoC-1 (워크샵)**: 클러스터·IAM·nodeadm·CNI·라우팅 개념 검증 ← 이 저장소
 2. **PoC-2 (VPN)**: 실제 사내 서버 1~2대 + Site-to-Site VPN + 정적/BGP 라우팅 → 항목 1, 3, 6, 7, 8 검증
-3. **PoC-3 (BGP·LB)**: Cilium BGP 로 ToR 피어링, 온프레미스 LB → 항목 4, 9 검증
+3. **PoC-3 (BGP·LB)**: Cilium BGP 로 ToR 피어링, 온프레미스 LB → 항목 4, 9 검증 (BGP 동작 자체는 워크샵 Lab 09-1 에서 먼저 연습 가능)
 4. **Pilot (DX)**: DX + VPN 백업, 페일오버 Game Day → 항목 2, 5 검증
 
 ---

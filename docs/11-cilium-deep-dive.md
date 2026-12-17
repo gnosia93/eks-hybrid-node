@@ -101,6 +101,8 @@ README 에 정리한 3가지 통신 방식은 Cilium 설정 조합으로 결정�
 | **3. Node-level Masquerade** | `enableIPv4Masquerade: true` (+ `bpf.masquerade`) | 클러스터 밖으로 나갈 때 노드 IP 로 SNAT | ❌ (노드 IP 만 보임) |
 
 > 워크샵의 `cilium-values.yaml` 은 `routingMode` 를 지정하지 않았으므로 **하이브리드 노드 간 통신은 VXLAN 터널**을 사용합니다. 대신 Pod CIDR 을 정적 라우트로 등록해 클라우드 → 하이브리드 Pod 직접 통신을 가능하게 했습니다(Lab 04).
+>
+> README 의 **2. Overlay Gateway** 는 노드 간 VXLAN 과 별개로, VPC 안의 **EKS Hybrid Nodes gateway** 와 하이브리드 노드 사이에 VXLAN 터널을 만드는 방식입니다. Cilium 쪽에는 `vtep.enabled: true`, `l7Proxy: false` 가 필요합니다. 네 가지 방식(BGP / Static / VXLAN gateway / 라우팅 안 함)은 [워크샵 Lab 09](../workshop/labs/09-routing-modes.md) 에서 같은 테스트로 비교할 수 있습니다.
 
 ### 패킷 흐름 비교 (하이브리드 Pod A → 다른 하이브리드 노드의 Pod B)
 

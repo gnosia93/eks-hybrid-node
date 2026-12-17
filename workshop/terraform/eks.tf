@@ -54,16 +54,32 @@ module "eks" {
   }
 
   # 클라우드 노드 <- 하이브리드 노드/Pod (CoreDNS, 크로스 환경 Pod 통신)
-  node_security_group_additional_rules = {
-    hybrid_ingress_all = {
-      description = "Hybrid nodes and pods to cloud nodes"
-      type        = "ingress"
-      protocol    = "-1"
-      from_port   = 0
-      to_port     = 0
-      cidr_blocks = [var.remote_node_cidr, var.remote_pod_cidr]
+  node_security_group_additional_rules = merge(
+    {
+      hybrid_ingress_all = {
+        description = "Hybrid nodes and pods to cloud nodes"
+        type        = "ingress"
+        protocol    = "-1"
+        from_port   = 0
+        to_port     = 0
+        cidr_blocks = [var.remote_node_cidr, var.remote_pod_cidr]
+      }
+    },
+    # [gateway] VPC 에서 하이브리드 Pod 로 가는 트래픽(컨트롤 플레인 웹훅, ALB, 클라우드 Pod)이
+    #           게이트웨이 노드 ENI 를 거쳐 VXLAN 으로 전달되므로 EKS VPC 전체에서 수신 허용
+    {
+      for k, v in {
+        vpc_ingress_all_for_gateway = {
+          description = "Transit traffic to hybrid pods via Hybrid Nodes gateway"
+          type        = "ingress"
+          protocol    = "-1"
+          from_port   = 0
+          to_port     = 0
+          cidr_blocks = [var.eks_vpc_cidr]
+        }
+      } : k => v if local.gateway_enabled
     }
-  }
+  )
 
   cluster_addons = {
     vpc-cni = {
@@ -75,15 +91,54 @@ module "eks" {
   }
 
   # 클라우드 노드 그룹 (웹훅/컨트롤러/CoreDNS 등 실행 - "혼합 모드")
-  eks_managed_node_groups = {
-    cloud = {
-      ami_type       = "AL2023_x86_64_STANDARD"
-      instance_types = [var.cloud_node_instance_type]
-      min_size       = 1
-      max_size       = 3
-      desired_size   = 2
+  eks_managed_node_groups = merge(
+    {
+      cloud = {
+        ami_type       = "AL2023_x86_64_STANDARD"
+        instance_types = [var.cloud_node_instance_type]
+        min_size       = 1
+        max_size       = 3
+        desired_size   = 2
+      }
+    },
+    # [gateway] EKS Hybrid Nodes gateway 전용 노드 그룹 (pod_routing_mode = gateway 일 때만)
+    #   - label/taint: gateway Helm 차트의 nodeSelector/toleration 과 일치
+    #   - source/dest check 해제: 부팅 시 user data 로 primary ENI 에 적용
+    #   https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-getting-started.html
+    {
+      for k, v in {
+        gateway = {
+          ami_type       = "AL2023_x86_64_STANDARD"
+          instance_types = [var.gateway_node_instance_type]
+          min_size       = 2
+          max_size       = 2
+          desired_size   = 2
+
+          labels = { "hybrid-gateway-node" = "true" }
+          taints = {
+            gateway = { key = "hybrid-gateway-node", effect = "NO_SCHEDULE" }
+          }
+
+          iam_role_additional_policies = {
+            hybrid_gateway = one(aws_iam_policy.hybrid_gateway[*].arn)
+          }
+
+          cloudinit_pre_nodeadm = [{
+            content_type = "text/x-shellscript"
+            content      = <<-EOT
+              #!/bin/bash
+              TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+              MD="http://169.254.169.254/latest/meta-data"
+              MAC=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" $MD/mac)
+              ENI_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" "$MD/network/interfaces/macs/$MAC/interface-id")
+              REGION=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" $MD/placement/region)
+              aws ec2 modify-network-interface-attribute --network-interface-id "$ENI_ID" --no-source-dest-check --region "$REGION"
+            EOT
+          }]
+        }
+      } : k => v if local.gateway_enabled
     }
-  }
+  )
 
   # ★ 하이브리드 노드 Role 을 HYBRID_LINUX 타입 Access Entry 로 등록
   access_entries = {

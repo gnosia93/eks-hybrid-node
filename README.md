@@ -14,6 +14,7 @@
 중간 라우터와 AWS TGW에는 기존 노드 IP 대역만 등록해 두고, 온프레미스 파드가 외부로 나갈 때 노드의 IP로 출발지 주소를 변환(SNAT)하여 통신하는 방식입니다. 사내 라우팅 테이블 변경이나 별도의 클라우드 EC2 게이트웨이 구축 없이 CNI의 기본 설정만으로 가장 빠르고 단순하게 구성할 수 있으며, 여러 클러스터 간 파드 IP 대역이 중복되어도 충돌 없이 외부(AWS S3, RDS, 사내망 등)에서 대용량 학습 데이터를 다운로드할 수 있다는 장점이 있습니다. 다만 외부에서 온프레미스 파드 IP로 먼저 접근하는 인바운드(Inbound) 직접 통신이 불가능해 클라우드 내 API/전처리 파드에서 온프레미스 GPU 추론 파드로 직접 요청을 쏘는 양방향 연동이나 ALB/NLB IP 타겟 등록이 불가능하며, 외부 서버 로그에 개별 파드 IP가 아닌 호스트 노드 IP만 기록되어 파드 단위의 접근 제어 및 트래픽 추적이 어렵다는 단점을 고려해야 합니다.
 
 
+> 🧪 세 방식을 워크샵에서 직접 비교할 수 있습니다 → [Lab 09](workshop/labs/09-routing-modes.md): Direct Routing(① BGP · ② Static), Overlay Gateway(③ VXLAN gateway), Node-level Masquerade(④ 라우팅 안 함)
 
 ## 📚 설명자료 (`docs/`)
 
@@ -49,6 +50,7 @@ AWS 계정 하나로 **가상 온프레미스(VPC) + Transit Gateway** 를 만�
 | 05 | 하이브리드/클라우드 워크로드 배치, 크로스 환경 통신 |
 | 06 | AWS Load Balancer Controller + ALB → 온프레미스 Pod |
 | 07 | Day-2: 진단, 라우트 누락·회선 단절 실험, 노드 교체/업그레이드 |
+| 09 | (선택) Pod 네트워크 라우팅 4가지 방식 비교: BGP(FRRouting) · Static · VXLAN gateway · 라우팅 안 함 |
 | 08 | 정리 |
 
 ## ⚠️ 참고

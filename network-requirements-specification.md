@@ -102,12 +102,15 @@
 |---|---|---|
 | Cilium BGP (AWS 권장) | 각 노드와 BGP 피어링(TCP 179). ASN·peer IP·타이머 합의. pod CIDR 범위만 받도록 prefix 필터 | 노드가 늘거나 줄면 경로가 자동 반영됨 |
 | Static route | 노드별 pod CIDR를 라우터에 등록 | BGP 불필요. 노드를 추가·교체할 때마다 수동 갱신 (소규모·고정 환경용) |
+| Hybrid Nodes gateway (VXLAN) | 없음. 노드 CIDR ↔ gateway 노드 사이 UDP 8472만 허용 | VPC에 gateway EC2 노드 2대(Active/Standby)를 둠. EKS Cilium 1.18.8-1 이상 + VTEP, L7 proxy 비활성화 필요. VPC ↔ 온프렘 pod 트래픽 전체가 Active gateway 1대를 지나가며, 터널은 암호화되지 않음 |
 | Proxy ARP | 없음 | 노드와 라우터가 같은 L2일 때만 가능. AWS의 Cilium 지원 기능 목록에 없음 |
 | 라우팅 안 함 | 없음 | webhook\*과 metrics-server를 EC2 노드에서 실행해야 함. EC2 노드의 pod, ALB/NLB(IP 타깃), AMP 수집기가 온프렘 pod에 직접 접근할 수 없음 |
 
 \* webhook: 리소스를 생성·변경할 때 Kubernetes API server가 호출하는 확장 컴포넌트 (예: AWS Load Balancer Controller, cert-manager)
 
 단계적 적용 (예시): PoC는 Site-to-Site VPN과 "라우팅 안 함"으로 BGP 없이 시작합니다. 이때 webhook을 실행할 EC2 노드를 포함합니다. 운영으로 전환할 때 DX와 Cilium BGP로 확장합니다.
+
+워크샵 [Lab 09](workshop/labs/09-routing-modes.md)에서 BGP(FRRouting 라우터), Static, Hybrid Nodes gateway, 라우팅 안 함을 같은 테스트로 비교해 볼 수 있습니다.
 
 ## 5. 방화벽 요건
 
@@ -125,6 +128,7 @@
 | 8 | 온프렘 내부 | TCP 4240, ICMP 8/0 | node CIDR ↔ node CIDR | Cilium 상태 점검 | 권장 |
 | 9 | 온프렘 내부 | TCP 179 | node CIDR ↔ 온프렘 라우터 | Cilium BGP | BGP 방식일 때 |
 | 10 | 온프렘 내부 | 앱 포트 | pod CIDR ↔ pod CIDR | 애플리케이션 간 통신 | 서비스별 정의 |
+| 11 | AWS ↔ 온프렘 | UDP 8472 | gateway 노드 서브넷 ↔ node CIDR | Hybrid Nodes gateway VXLAN | gateway 방식일 때 |
 
 - Cilium은 기본적으로 노드를 나가는 pod 트래픽의 출발지를 node IP로 NAT합니다. NAT를 끄면 1, 5, 6번의 출발지에 pod CIDR를 추가합니다.
 - EKS ENI는 Kubernetes 버전 업그레이드 같은 클러스터 변경 때 다시 만들어지면서 IP가 바뀝니다. 그래서 룰은 개별 IP 대신 EKS 서브넷 CIDR로 설정합니다. 서브넷을 작게 잡으면 허용 범위도 좁아집니다.
@@ -160,7 +164,7 @@
 | 3 | VPC CIDR, EKS 서브넷(2개 AZ 이상), service CIDR | | 클라우드 담당 + 플랫폼팀 | |
 | 4 | 사설 연결 방식, AWS 측 게이트웨이 | DX / Site-to-Site VPN / 자체 VPN, TGW / VGW | 네트워크팀 | |
 | 5 | API 엔드포인트 | Private(가안) / Public | 보안팀 | |
-| 6 | pod CIDR 라우팅 방식 | Cilium BGP / Static / Proxy ARP / 라우팅 안 함 | 네트워크팀 | |
+| 6 | pod CIDR 라우팅 방식 | Cilium BGP / Static / Hybrid Nodes gateway / Proxy ARP / 라우팅 안 함 | 네트워크팀 | |
 | 7 | BGP 정보 (BGP 선택 시) | 노드 ASN, 라우터 ASN, peer IP, hold·keepalive 타이머 | 네트워크팀 | |
 | 8 | 노드 IAM 자격 증명 방식 | SSM hybrid activations / IAM Roles Anywhere(X.509 인증서 필요) | 보안팀 | |
 | 9 | 외부 접근 방식 | 직접 / 프록시 / 사전 빌드 이미지 | 네트워크팀 + 보안팀 | |

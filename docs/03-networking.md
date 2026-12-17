@@ -73,6 +73,15 @@ flowchart LR
 | metrics-server 등 API Aggregation 을 하이브리드에서 실행 | ✅ | ❌ |
 | 네트워크팀 협의 | 필요 (BGP 피어링) | 적음 |
 
+라우팅 가능하게 만드는 방법은 세 가지입니다. 온프레미스 라우터에 Pod CIDR 을 등록할 수 없으면 **EKS Hybrid Nodes gateway** 가 대안입니다.
+
+| 방법 | 온프레미스 라우터 | 추가 인프라 | 제약 | 워크샵 |
+|---|---|---|---|---|
+| **Cilium BGP** (권장) | 노드와 BGP 피어링, Pod CIDR prefix 필터 | 없음 | BGP 지원 라우터 | [Lab 09-1](../workshop/labs/09-1-bgp-frr.md) (FRRouting) |
+| **Static route** | 노드별 PodCIDR 정적 라우트 | 없음 | 노드 변경 시 수동 갱신 | [Lab 04](../workshop/labs/04-cni-cilium.md) · [09-2](../workshop/labs/09-2-static.md) |
+| **Hybrid Nodes gateway** (VXLAN) | **변경 없음** (노드 IP 만 라우팅) | VPC 안 EC2 2대 (Active/Standby) | EKS Cilium + VTEP(1.18.8-1+), `l7Proxy=false`, 대역폭 = gateway 1대, 터널 평문 | [Lab 09-3](../workshop/labs/09-3-vxlan-gateway.md) |
+| 라우팅 안 함 (NAT) | 변경 없음 | 없음 | 위 표의 ❌ 항목 | [Lab 09-4](../workshop/labs/09-4-no-routing.md) |
+
 ### Cilium BGP 예시 (온프레미스 ToR 라우터와 피어링)
 ```yaml
 apiVersion: cilium.io/v2alpha1

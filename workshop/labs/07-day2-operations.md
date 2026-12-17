@@ -129,4 +129,4 @@ kubectl uncordon <node>
 - [ ] 노드 제거 후 재조인 성공
 
 ---
-다음: [Lab 08. 정리](08-cleanup.md)
+다음: [Lab 08. 정리](08-cleanup.md) · (선택) 정리 전에 [Lab 09. Pod 네트워크 라우팅 4가지 방식 비교](09-routing-modes.md)
