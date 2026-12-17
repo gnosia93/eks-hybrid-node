@@ -30,6 +30,10 @@
 * **Prefix Delegation (접두사 위임):** ENI에 IP를 하나씩 붙이는 대신 `/28` 단위의 IP 블록(16개 묶음)을 통째로 할당하여, 인스턴스당 띄울 수 있는 최대 파드 개수를 획기적으로 늘립니다.
 * **Custom Networking (커스텀 네트워킹):** 노드용 서브넷과 파드용 보조 CIDR 서브넷을 분리하여, 파드가 별도의 넓은 IP 대역(예: `100.64.0.0/16`)을 쓰도록 구성할 수 있습니다.
 
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/images/eks-ip-2.jpg)
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/images/eks-ip.jpg)
+
+
 ### ④ 내장 eBPF 기반 네트워크 정책 (Network Policy)
 * 과거에는 쿠버네티스 `NetworkPolicy`를 적용하려면 Calico 같은 별도 엔진을 설치해야 했으나, 최신 Amazon VPC CNI는 자체 **eBPF 엔진**을 내장하고 있어 추가 서드파티 도구 없이도 파드 간 트래픽을 고성능으로 제어할 수 있습니다.
 
@@ -62,3 +66,8 @@
 ![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/image_e7252191.jpg)
 
 ![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/image_485486ac.jpg)
+
+
+
+
+
