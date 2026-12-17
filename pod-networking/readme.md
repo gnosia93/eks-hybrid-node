@@ -10,7 +10,7 @@
 클러스터 내 모든 워커 노드에는 `aws-node`라는 데몬셋(DaemonSet) 파드가 배포되며, 내부적으로 두 가지 핵심 컴포넌트가 협력합니다.
 
 * **`ipamd` (IP Address Manager Daemon):** EC2 워커 노드에 탄력적 네트워크 인터페이스(**ENI**)를 자동으로 연결하고, 미리 일정량의 여유 IP(**Warm Pool**)를 확보해 로컬에 캐싱해 둡니다. 덕분에 새 파드가 생성될 때 AWS API를 매번 기다리지 않고 즉시 IP를 할당할 수 있습니다.
-* **CNI 바이너리 (`aws-cni`):** `kubelet`이 파드를 생성·삭제할 때 호출되어 파드 전용 네트워크 네임스페이스(Network Namespace)와 가상 이더넷 쌍(`veth`), 호스트 라우팅 테이블을 설정합니다.
+* **CNI 바이너리 (`aws-cni`):** `kubelet`이 파드를 생성·삭제할 때 컨테이너 런타임(containerd)을 통해 호출되어 파드 전용 네트워크 네임스페이스(Network Namespace)와 가상 이더넷 쌍(`veth`), 호스트 라우팅 테이블을 설정합니다.
 
 ---
 

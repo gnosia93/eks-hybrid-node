@@ -6,7 +6,7 @@
 
 - 컨트롤 플레인(API Server, etcd, Scheduler, Controller Manager)은 **AWS가 관리** (가용성, 패치, 확장, 백업)
 - 데이터 플레인(워커 노드)은 **고객 데이터센터의 서버** (하드웨어, OS, 네트워크는 고객이 관리)
-- 2024년 12월(re:Invent 2024) GA. Kubernetes **1.31 이상** 클러스터에서 사용 가능
+- 2024년 12월(re:Invent 2024) GA. Kubernetes 버전 지원은 **Amazon EKS 지원 버전과 동일**(표준·확장 지원 포함)
 
 ```mermaid
 flowchart LR
@@ -83,7 +83,7 @@ flowchart LR
 
 | 항목 | 내용 |
 |---|---|
-| Kubernetes 버전 | 1.31 이상 |
+| Kubernetes 버전 | Amazon EKS 지원 버전과 동일 (표준·확장 지원 포함) |
 | OS | Amazon Linux 2023(온프레미스 VM), Ubuntu 20.04/22.04/24.04, RHEL 8/9, Bottlerocket(VMware 환경) 등 |
 | 아키텍처 | x86_64, ARM64 |
 | 자격증명 | AWS SSM 하이브리드 활성화, AWS IAM Roles Anywhere |

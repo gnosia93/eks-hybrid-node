@@ -14,7 +14,7 @@ Hybrid Nodes 도입에서 **가장 많은 시간이 드는 부분이 네트워�
 **규칙**
 - 위 4개 대역은 **서로 겹치면 안 됩니다** (VPC 보조 CIDR 포함)
 - 온프레미스 기존 사내망 대역과도 겹치지 않게 IPAM 팀과 사전 협의
-- Remote Node/Pod Network 는 클러스터당 여러 개 지정 가능 (최대 개수는 서비스 할당량 확인)
+- Remote Node/Pod Network 는 API 상 각각 **1개 항목**이며, 그 항목의 `cidrs` 배열에 CIDR 을 여러 개 지정합니다
 - 클러스터 생성 후에도 `UpdateClusterConfig` 로 Remote Network 변경 가능 (단, 사용 중인 대역 제거 주의)
 - **Pod Network 크기 산정**: `노드 수 × 노드당 블록 크기`. 예) 노드당 /25(128 IP) × 200 노드 = /17 필요
 
@@ -69,7 +69,7 @@ flowchart LR
 | 구현 | Cilium/Calico **BGP** 로 Pod CIDR 을 온프레미스 라우터에 광고, 또는 정적 라우트 | Pod 트래픽을 노드 IP 로 SNAT |
 | 웹훅을 하이브리드 노드에서 실행 | ✅ | ❌ (클라우드 노드에서 실행해야 함) |
 | ALB/NLB IP 타깃으로 하이브리드 Pod 직접 연결 | ✅ | ❌ |
-| 클라우드 Pod → 하이브리드 Pod 직접 통신 | ✅ | ❌ (Service/LB 경유) |
+| 클라우드 Pod → 하이브리드 Pod 직접 통신 | ✅ | ❌ (NodePort 또는 노드 IP 를 타깃으로 한 LB 경유만 가능. ClusterIP 는 결국 Pod IP 로 DNAT 되어 실패) |
 | metrics-server 등 API Aggregation 을 하이브리드에서 실행 | ✅ | ❌ |
 | 네트워크팀 협의 | 필요 (BGP 피어링) | 적음 |
 
@@ -79,7 +79,7 @@ flowchart LR
 |---|---|---|---|---|
 | **Cilium BGP** (권장) | 노드와 BGP 피어링, Pod CIDR prefix 필터 | 없음 | BGP 지원 라우터 | [Lab 09-1](../workshop/labs/09-1-bgp-frr.md) (FRRouting) |
 | **Static route** | 노드별 PodCIDR 정적 라우트 | 없음 | 노드 변경 시 수동 갱신 | [Lab 04](../workshop/labs/04-cni-cilium.md) · [09-2](../workshop/labs/09-2-static.md) |
-| **Hybrid Nodes gateway** (VXLAN) | **변경 없음** (노드 IP 만 라우팅) | VPC 안 EC2 2대 (Active/Standby) | EKS Cilium + VTEP(1.18.8-1+), `l7Proxy=false`, 대역폭 = gateway 1대, 터널 평문 | [Lab 09-3](../workshop/labs/09-3-vxlan-gateway.md) |
+| **Hybrid Nodes gateway** (VXLAN) | **변경 없음** (노드 IP 만 라우팅) | VPC 안 EC2 2대 (Active/Standby) | EKS Cilium + VTEP(1.17.13-1 / 1.18.8-1 / 1.19.2-1+), `l7Proxy=false`, 대역폭 = gateway 1대, 터널 평문 | [Lab 09-3](../workshop/labs/09-3-vxlan-gateway.md) |
 | 라우팅 안 함 (NAT) | 변경 없음 | 없음 | 위 표의 ❌ 항목 | [Lab 09-4](../workshop/labs/09-4-no-routing.md) |
 
 ### Cilium BGP 예시 (온프레미스 ToR 라우터와 피어링)
@@ -190,7 +190,7 @@ spec:
 |---|---|---|
 | **Public** | 온프레미스 인터넷 출구 → 퍼블릭 엔드포인트 | 구성 간단. `publicAccessCidrs` 로 DC 출구 IP 만 허용 권장 |
 | **Private** | VPN/DX → 클러스터 ENI | 인터넷 노출 없음. 온프레미스 DNS 에서 EKS 엔드포인트 도메인을 VPC 로 조건부 포워딩(Route 53 Resolver 인바운드) 필요 |
-| Public + Private | VPC 밖(온프레미스)은 퍼블릭 IP 로 해석 | 하이브리드 노드 관점에서 혼란 → **둘 중 하나로 명확히 구성** 권장 |
+| Public + Private | VPC 밖(온프레미스)은 퍼블릭 IP 로 해석 | 하이브리드 노드 클러스터에서는 **사용 불가** → Public 또는 Private 중 하나로 구성 (AWS 요구사항) |
 
 ```mermaid
 flowchart LR

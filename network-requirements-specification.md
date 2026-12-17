@@ -102,7 +102,7 @@
 |---|---|---|
 | Cilium BGP (AWS 권장) | 각 노드와 BGP 피어링(TCP 179). ASN·peer IP·타이머 합의. pod CIDR 범위만 받도록 prefix 필터 | 노드가 늘거나 줄면 경로가 자동 반영됨 |
 | Static route | 노드별 pod CIDR를 라우터에 등록 | BGP 불필요. 노드를 추가·교체할 때마다 수동 갱신 (소규모·고정 환경용) |
-| Hybrid Nodes gateway (VXLAN) | 없음. 노드 CIDR ↔ gateway 노드 사이 UDP 8472만 허용 | VPC에 gateway EC2 노드 2대(Active/Standby)를 둠. EKS Cilium 1.18.8-1 이상 + VTEP, L7 proxy 비활성화 필요. VPC ↔ 온프렘 pod 트래픽 전체가 Active gateway 1대를 지나가며, 터널은 암호화되지 않음 |
+| Hybrid Nodes gateway (VXLAN) | 없음. 노드 CIDR ↔ gateway 노드 사이 UDP 8472만 허용 | VPC에 gateway EC2 노드 2대(Active/Standby)를 둠. EKS Cilium 1.17.13-1 / 1.18.8-1 / 1.19.2-1 이상 + VTEP, L7 proxy 비활성화 필요. VPC ↔ 온프렘 pod 트래픽 전체가 Active gateway 1대를 지나가며, 터널은 암호화되지 않음 |
 | Proxy ARP | 없음 | 노드와 라우터가 같은 L2일 때만 가능. AWS의 Cilium 지원 기능 목록에 없음 |
 | 라우팅 안 함 | 없음 | webhook\*과 metrics-server를 EC2 노드에서 실행해야 함. EC2 노드의 pod, ALB/NLB(IP 타깃), AMP 수집기가 온프렘 pod에 직접 접근할 수 없음 |
 

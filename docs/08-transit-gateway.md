@@ -164,7 +164,7 @@ DX + VPN 백업 시 경로 우선순위: TGW 는 같은 프리픽스라면 일�
 - **첨부 시간당 요금** (VPC, VPN, DX, Peering 첨부 각각) + **TGW 를 통과하는 데이터 처리량(GB당)**
 - 하이브리드 노드 환경에서 데이터가 많이 흐르는 경로: **이미지 Pull(ECR → 온프레미스), 로그/메트릭 전송, 클라우드 ↔ 온프레미스 Pod 통신**
   → 사내 레지스트리 미러, 로그 필터링, 사이트 내 트래픽 로컬 처리로 절감
-- VPC 첨부당 대역폭 상한(최대 수십 Gbps 수준), 라우트 테이블 경로 수 한도 등 → [TGW Quotas](https://docs.aws.amazon.com/vpc/latest/tgw/transit-gateway-quotas.html) 확인
+- VPC 첨부당 대역폭 상한(AZ당 각 방향 최대 100 Gbps), 라우트 테이블 경로 수 한도 등 → [TGW Quotas](https://docs.aws.amazon.com/vpc/latest/tgw/transit-gateway-quotas.html) 확인
 
 ## 8.8 워크샵에서의 TGW 구성
 
@@ -214,7 +214,7 @@ aws ec2 describe-transit-gateway-attachments --query 'TransitGatewayAttachments[
 | 3 | **BGP 경로 전파** (온프레미스 → TGW) | VPC CIDR 자동 전파 + Pod CIDR **정적 라우트** | BGP 를 말하는 온프레미스 라우터가 없음 | Node/Pod CIDR 광고, 프리픽스 필터, 최대 경로 수 |
 | 4 | **Cilium BGP Control Plane** (노드 ↔ ToR) | 기본: `add-pod-routes.sh` 정적 라우트. **[Lab 09-1](../workshop/labs/09-1-bgp-frr.md) 에서 FRRouting EC2 를 ToR 로 써서 테스트 가능** | VPC 라우터는 BGP 피어링을 지원하지 않음 (FRR 로 우회) | 고객 라우터 기종별 설정(dynamic neighbor, prefix-list), 실제 L3 토폴로지 |
 | 5 | **DX 우선 / VPN 백업 페일오버, ECMP** | 없음 (단일 경로) | 회선이 하나뿐 | 경로 우선순위, 페일오버 시간, 그동안 노드 상태 변화 |
-| 6 | **실제 WAN 특성** | 리전 내부 TGW (지연 < 1ms, MTU 8500) | WAN 지연·대역폭 제한이 없음 | RTT ≤ 200ms, 대역폭 ≥ 100Mbps, **IPsec MTU(≈1400) + VXLAN 오버헤드**, PMTUD |
+| 6 | **실제 WAN 특성** | 리전 내부 TGW (지연 < 1ms, MTU 8500) | WAN 지연·대역폭 제한이 없음 | RTT ≤ 200ms, 대역폭 ≥ 100Mbps, **IPsec MTU(≈1400) + VXLAN 오버헤드**, VPN 은 PMTUD 미지원 → MSS clamping |
 | 7 | **Private 엔드포인트 + Route 53 Resolver 포워딩** | Public 엔드포인트 + NAT | 사내 DNS 서버가 없음 | 사내 DNS 조건부 포워딩, 노드 → 클러스터 ENI 443 |
 | 8 | **사내 방화벽 / 프록시 / SSL Inspection** | 보안그룹 | NGFW·프록시 장비 없음 | 포트 매트릭스, NO_PROXY, TLS 복호화 예외, 세션 타임아웃 |
 | 9 | **온프레미스 LB (Cilium LB IPAM L2/BGP, MetalLB)** | ALB (IP 타깃) | VPC 는 L2(ARP) 기반 VIP 광고를 지원하지 않음 | VIP 광고, 페일오버 |

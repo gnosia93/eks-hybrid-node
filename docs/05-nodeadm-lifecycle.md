@@ -50,7 +50,7 @@ spec:
     region: ap-northeast-2
   hybrid:
     iamRolesAnywhere:
-      nodeName: factory-a-node-01          # 인증서 CN 과 일치
+      nodeName: factory-a-node-01          # 인증서 CN 과 일치 (필수, 최대 64자, Profile 에 acceptRoleSessionName 활성화 필요)
       trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:111122223333:trust-anchor/...
       profileArn: arn:aws:rolesanywhere:ap-northeast-2:111122223333:profile/...
       roleArn: arn:aws:iam::111122223333:role/AmazonEKSHybridNodesRole

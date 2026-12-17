@@ -79,7 +79,7 @@ aws eks update-cluster-config --name my-cluster \
 - 관리형 노드 그룹이나 Fargate 를 만들면 EKS 가 Access Entry 를 자동으로 생성합니다. **Hybrid Nodes 는 자동 생성되지 않으므로 직접 만들어야 합니다.**
 - `HYBRID_LINUX` 의 `{{SessionName}}` 이 노드 이름이 됩니다.
   - SSM: 세션 이름 = `mi-xxxxxxxx` → 노드 이름 `mi-xxxxxxxx`
-  - IAM Roles Anywhere: 세션 이름 = NodeConfig 의 `nodeName` → 신뢰 정책에서 `RoleSessionName == 인증서 CN` 조건으로 사칭을 막습니다 ([04장 4.2](04-security-iam.md))
+  - IAM Roles Anywhere: 세션 이름 = NodeConfig 의 `nodeName` (Profile 에 `acceptRoleSessionName` 활성화 필요) → 신뢰 정책에서 `RoleSessionName == 인증서 CN` 조건으로 사칭을 막습니다 ([04장 4.2](04-security-iam.md))
 - 노드 권한은 **Node Authorizer + NodeRestriction** 으로 제한됩니다. 노드는 자기 이름의 Node 객체와 자기 노드에 스케줄된 Pod 의 Secret 만 읽을 수 있습니다. SessionName 이 노드 이름과 일치해야 하는 이유가 여기에 있습니다.
 
 ```bash
@@ -230,6 +230,8 @@ sequenceDiagram
 }
 ```
 ```bash
+# 0) 각 하이브리드 노드: NodeConfig 에 spec.hybrid.enableCredentialsFile: true 추가 후 nodeadm init 재실행
+
 # 1) Agent 애드온 – 하이브리드 노드용 DaemonSet 활성화
 aws eks create-addon --cluster-name my-cluster --addon-name eks-pod-identity-agent \
   --configuration-values '{"daemonsets":{"hybrid":{"create":true}}}'
@@ -271,7 +273,7 @@ Pod Identity 는 자격증명에 아래 세션 태그를 자동으로 붙입니�
 
 | 항목 | 내용 |
 |---|---|
-| Agent 배포 | 기본 DaemonSet 은 하이브리드 노드를 제외합니다 → **`daemonsets.hybrid.create: true`** 필요 |
+| Agent 배포 | 기본 DaemonSet 은 하이브리드 노드를 제외합니다 → **`daemonsets.hybrid.create: true`** 필요 (Bottlerocket 은 `hybrid-bottlerocket`). 또한 각 노드 NodeConfig 에 **`spec.hybrid.enableCredentialsFile: true`** 를 설정하고 `nodeadm init` 을 다시 실행해야 Agent 가 `/eks-hybrid/.aws/credentials` 를 사용할 수 있습니다 |
 | 노드 권한 | Agent 는 **노드 자격증명으로** `AssumeRoleForPodIdentity` 를 호출 → Hybrid Role 에 권한 필요 |
 | 네트워크 | 노드 → `eks-auth.<region>.api.aws:443`. 폐쇄망이면 **`com.amazonaws.<region>.eks-auth` Interface Endpoint** + 온프레미스 DNS 포워딩 |
 | CNI | Pod → `169.254.170.23` 은 노드 로컬로 처리되어야 합니다. Cilium 기본 설정에서 동작하지만, 엄격한 egress NetworkPolicy 를 쓰면 이 주소(TCP 80)를 허용해야 합니다 |
@@ -363,7 +365,7 @@ metadata:
 | 노드 에이전트 | 필요 (`eks-pod-identity-agent`, 하이브리드 활성화) | 불필요 |
 | Hybrid Role 추가 권한 | `eks-auth:AssumeRoleForPodIdentity` | 없음 |
 | 필요한 엔드포인트 | 노드 → `eks-auth` | Pod → `sts` |
-| 교차 계정 | Association 의 대상 Role 지정(role chaining) 지원 여부는 최신 문서 확인 | 대상 계정에 OIDC Provider 등록 |
+| 교차 계정 | Association 에 Target IAM Role 지정(role chaining) 지원 | 대상 계정에 OIDC Provider 등록 |
 | EKS 외 K8s (EKS Anywhere, 자체 K8s) | ❌ (EKS 전용) | ✅ (OIDC 를 직접 구성하면 동일 패턴) |
 | 일부 애드온 지원 | 대부분 지원, 일부 구버전 애드온은 IRSA 만 지원 | 폭넓게 지원 |
 

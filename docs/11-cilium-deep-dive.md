@@ -87,7 +87,7 @@ sequenceDiagram
 
 **주의사항**
 - 풀이 소진되면 새 노드가 PodCIDR 을 받지 못하고 `NotReady` 로 남습니다. 필요한 풀 크기는 `노드 수 × 블록 크기`로 계산합니다.
-- 실행 중에 블록 크기를 바꾸는 것은 지원되지 않습니다. 풀을 **추가**해서 확장하고, 새 대역은 `remotePodNetworks` 와 라우팅에도 같이 추가해야 합니다.
+- 실행 중에 블록 크기를 바꾸는 것은 지원되지 않습니다. Cilium 자체는 풀을 **추가**해서 확장할 수 있지만, **AWS 는 배포 후 `clusterPoolIPv4PodCIDRList` 와 마스크 크기를 변경하지 말라고 안내**하므로 처음부터 여유 있게 잡으세요. 부득이 추가한다면 새 대역을 `remotePodNetworks` 와 라우팅에도 같이 추가해야 합니다.
 - 노드를 삭제해도 CiliumNode 가 남으면 블록이 반환되지 않습니다. 노드를 교체할 때는 `kubectl delete node` 까지 수행합니다 ([05. nodeadm](05-nodeadm-lifecycle.md)).
 
 ## 11.3 라우팅 모드 – README 의 3가지 방식과 Cilium 설정 매핑
@@ -100,6 +100,8 @@ README 에 정리한 3가지 통신 방식은 Cilium 설정 조합으로 결정�
 | **2. Overlay (VXLAN)** | `routingMode: tunnel`, `tunnelProtocol: vxlan` (**기본값**) | 노드 IP 로 감싸서 UDP 8472 로 전달 | 노드 간은 캡슐화, 클러스터 밖은 설정에 따라 다름 |
 | **3. Node-level Masquerade** | `enableIPv4Masquerade: true` (+ `bpf.masquerade`) | 클러스터 밖으로 나갈 때 노드 IP 로 SNAT | ❌ (노드 IP 만 보임) |
 
+> ⚠️ AWS 의 Hybrid Nodes Cilium 지원 기능 표에 올라 있는 네트워킹 모드는 **VXLAN(tunnel) 뿐**입니다. `routingMode: native` 는 Cilium 자체 기능으로는 동작하지만 **AWS 지원 범위 밖**입니다.
+>
 > 워크샵의 `cilium-values.yaml` 은 `routingMode` 를 지정하지 않았으므로 **하이브리드 노드 간 통신은 VXLAN 터널**을 사용합니다. 대신 Pod CIDR 을 정적 라우트로 등록해 클라우드 → 하이브리드 Pod 직접 통신을 가능하게 했습니다(Lab 04).
 >
 > README 의 **2. Overlay Gateway** 는 노드 간 VXLAN 과 별개로, VPC 안의 **EKS Hybrid Nodes gateway** 와 하이브리드 노드 사이에 VXLAN 터널을 만드는 방식입니다. Cilium 쪽에는 `vtep.enabled: true`, `l7Proxy: false` 가 필요합니다. 네 가지 방식(BGP / Static / VXLAN gateway / 라우팅 안 함)은 [워크샵 Lab 09](../workshop/labs/09-routing-modes.md) 에서 같은 테스트로 비교할 수 있습니다.
@@ -159,7 +161,7 @@ flowchart LR
 ### 운영에서 꼭 설정할 것
 
 ```yaml
-apiVersion: cilium.io/v2alpha1
+apiVersion: cilium.io/v2alpha1   # v1.17 기준. v1.18 부터는 cilium.io/v2 (v2alpha1 은 deprecated)
 kind: CiliumBGPPeerConfig
 metadata:
   name: cilium-peer
@@ -280,7 +282,7 @@ Hybrid Nodes 에서는 **"노드 안 → 노드 간 → 회선"** 세 구간을 
 |---|---|---|
 | **eBPF Host Routing vs Legacy** | Legacy(iptables 경유)는 노드 간 직접 통신(베이스라인)보다 처리량이 낮고 지연이 큼. eBPF Host Routing 은 **베이스라인에 근접** | Cilium Docs – CNI Performance Benchmark |
 | **VXLAN vs Native Routing** | 터널 모드는 캡슐화 비용으로 처리량이 낮고 CPU 사용률이 높음. 차이는 NIC 오프로드 지원 여부에 따라 달라짐 | Cilium Docs – CNI Performance Benchmark |
-| **Sidecar-free / eBPF vs iptables 정책** | 정책 수가 늘어도 eBPF 는 조회 비용이 거의 일정함 | Cilium Docs – CNI Performance Benchmark |
+| **Sidecar-free / eBPF vs iptables 정책** | 정책 수가 늘어도 eBPF 는 조회 비용이 거의 일정함 | 출처 확인 필요 (CNI Performance Benchmark 페이지에는 정책 확장 결과 없음) |
 | **kube-proxy(iptables) vs eBPF 서비스 LB** | 서비스 수가 수천 개 이상이면 iptables 는 지연·규칙 갱신 시간이 크게 증가, eBPF 는 일정함 | Cilium Docs / Isovalent 블로그 |
 | **netkit** (veth 대체) | Pod 네트워크가 **호스트 네트워크 수준의 처리량/지연**에 근접 | Isovalent 블로그 – Cilium netkit (Cilium 1.16) |
 | **BIG TCP** | 큰 GSO/GRO 패킷으로 패킷당 처리 비용을 줄여 **100G 급 NIC 에서 처리량 향상, 지연 감소** | Cilium Docs – BIG TCP, Isovalent 블로그 |
@@ -294,7 +296,7 @@ Hybrid Nodes 에서는 **"노드 안 → 노드 간 → 회선"** 세 구간을 
 | 구성 | 노드 간 처리량 | 지연 | CPU 효율 | 요구사항 | Hybrid Nodes 적합 |
 |---|---|---|---|---|---|
 | ① VXLAN + kube-proxy (워크샵 기본) | ★★☆ | ★★☆ | ★★☆ | 없음 | PoC, 일반 웹 서비스 |
-| ② Native + kube-proxy | ★★★ | ★★☆ | ★★☆ | Pod CIDR 라우팅(BGP) | 대부분의 프로덕션 |
+| ② Native + kube-proxy | ★★★ | ★★☆ | ★★☆ | Pod CIDR 라우팅(BGP) | 성능 우선 프로덕션 (native 는 AWS 지원 범위 밖) |
 | ③ Native + KPR + eBPF Host Routing | ★★★★ | ★★★★ | ★★★★ | ② + KPR + `bpf.masquerade` + 커널 ≥ 5.10 | 고성능 / 대규모 서비스 |
 | ④ ③ + netkit + BIG TCP | ★★★★★ | ★★★★★ | ★★★★★ | ③ + 최신 커널(6.x) + NIC 지원 | GPU·AI 데이터 파이프라인 (지원 범위 확인 필요) |
 
@@ -375,7 +377,7 @@ kubectl -n kube-system exec ds/cilium -- top -b -n 1 | head -15
 
 | 순서 | 항목 | 설정 | 효과 |
 |---|---|---|---|
-| 1 | 라우팅 모드 | `routingMode: native` + BGP | 캡슐화 제거, MTU 회복 |
+| 1 | 라우팅 모드 | `routingMode: native` + BGP (AWS 지원 범위 밖) | 캡슐화 제거, MTU 회복 |
 | 2 | kube-proxy 대체 | `kubeProxyReplacement: "true"` | 소켓 LB, 서비스 조회 O(1) |
 | 3 | eBPF Host Routing | `bpf.masquerade: true` (KPR 필요, 조건이 맞으면 자동 활성화) | iptables 우회 |
 | 4 | Bandwidth Manager | `bandwidthManager.enabled: true`, `bandwidthManager.bbr: true` | EDT 기반 Pod egress 제한, BBR 혼잡 제어 (회선 지연이 큰 하이브리드 구간에서 유리) |
@@ -404,13 +406,13 @@ Device Mode:            veth
 
 | 기능 | 최소 커널 (참고) |
 |---|---|
-| Cilium 기본 동작 (v1.18) | 5.10 이상 권장 (Cilium 버전별 System Requirements 확인) |
+| Cilium 기본 동작 (v1.18) | 5.10 이상 필수 (RHEL 8.10 은 4.18 백포트 커널을 동등 취급. Cilium 버전별 System Requirements 확인) |
 | eBPF Host Routing | 5.10 |
 | Bandwidth Manager / BBR | 5.1 / 5.18 |
 | BIG TCP (IPv4) | 6.3 |
 | netkit | 6.8 |
 
-Hybrid Nodes 지원 OS(Ubuntu 22.04/24.04, RHEL 8/9, Amazon Linux 2023, Bottlerocket)는 대부분 기본 기능 요건을 충족하지만, **RHEL 8(4.18 계열 + 백포트)** 은 일부 고급 기능을 쓸 수 없을 수 있습니다. 고성능 구성이 목표라면 커널 6.x 계열 OS 를 선택하세요.
+Hybrid Nodes 지원 OS(Ubuntu 20.04/22.04/24.04, RHEL 8/9, Amazon Linux 2023, Bottlerocket VMware 변형)는 대부분 기본 기능 요건을 충족하지만, AWS 는 **Ubuntu 20.04 와 RHEL 8** 에서 Cilium v1.18.3 을 지원하지 않습니다(커널 ≥ 5.10 요구). **RHEL 8(4.18 계열 + 백포트)** 은 v1.17 을 쓰더라도 일부 고급 기능을 쓸 수 없을 수 있습니다. 고성능 구성이 목표라면 커널 6.x 계열 OS 를 선택하세요.
 
 ## 11.9 트러블슈팅 치트시트
 

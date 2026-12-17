@@ -21,7 +21,7 @@ flowchart TB
 | 비교 | SSM 하이브리드 활성화 | IAM Roles Anywhere |
 |---|---|---|
 | 사전 요건 | 없음 (AWS 만으로 가능) | **사내 PKI 또는 AWS Private CA** |
-| 노드 식별자(노드 이름) | `mi-xxxxxxxx` 자동 부여 | NodeConfig `nodeName` (인증서 CN 과 일치 권장) |
+| 노드 식별자(노드 이름) | `mi-xxxxxxxx` 자동 부여 | NodeConfig `nodeName` (신뢰 정책 조건 속성, 보통 인증서 CN 과 **일치 필수**, 최대 64자) |
 | 부가 기능 | Session Manager, Run Command, Patch Manager, Inventory | 없음 (자격증명만) |
 | 비밀 관리 | Activation Code (만료·등록수 제한) | 노드별 개인키 (HSM/TPM 보관 가능) |
 | 대규모 | 1,000대 초과 시 고급 인스턴스 티어(유료) 고려 | 인증서 발급 자동화 필요 |
@@ -49,18 +49,33 @@ flowchart TB
 ```json
 {
   "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Principal": { "Service": "rolesanywhere.amazonaws.com" },
-    "Action": ["sts:AssumeRole", "sts:TagSession", "sts:SetSourceIdentity"],
-    "Condition": {
-      "ArnEquals": { "aws:SourceArn": "arn:aws:rolesanywhere:ap-northeast-2:111122223333:trust-anchor/TA_ID" },
-      "StringEquals": { "sts:RoleSessionName": "${aws:PrincipalTag/x509Subject/CN}" }
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "Service": "rolesanywhere.amazonaws.com" },
+      "Action": ["sts:TagSession", "sts:SetSourceIdentity"],
+      "Condition": {
+        "StringEquals": { "aws:PrincipalTag/x509Subject/CN": "${aws:PrincipalTag/x509Subject/CN}" },
+        "ArnEquals": { "aws:SourceArn": "arn:aws:rolesanywhere:ap-northeast-2:111122223333:trust-anchor/TA_ID" }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Principal": { "Service": "rolesanywhere.amazonaws.com" },
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": {
+          "sts:RoleSessionName": "${aws:PrincipalTag/x509Subject/CN}",
+          "aws:PrincipalTag/x509Subject/CN": "${aws:PrincipalTag/x509Subject/CN}"
+        },
+        "ArnEquals": { "aws:SourceArn": "arn:aws:rolesanywhere:ap-northeast-2:111122223333:trust-anchor/TA_ID" }
+      }
     }
-  }]
+  ]
 }
 ```
-> `RoleSessionName = 인증서 CN` 조건은 **노드가 다른 노드 이름을 사칭하지 못하게** 하는 중요한 통제입니다.
+> `RoleSessionName = 인증서 CN` 조건은 **노드가 다른 노드 이름을 사칭하지 못하게** 하는 중요한 통제입니다. `sts:RoleSessionName` 조건은 `sts:AssumeRole` 에만 걸어야 하므로 AWS 공식 예시처럼 Statement 를 둘로 나눕니다.
+> Roles Anywhere **Profile 에서 "Accept custom role session name"(`acceptRoleSessionName`)을 반드시 활성화**해야 NodeConfig 의 `nodeName` 이 세션 이름으로 전달됩니다.
 
 ### 권한 정책 (최소 권한)
 
@@ -116,7 +131,7 @@ aws eks create-access-entry \
 
 | 방식 | 하이브리드 노드 사용 시 요구사항 |
 |---|---|
-| **EKS Pod Identity** | `eks-pod-identity-agent` 애드온을 하이브리드 노드용 DaemonSet 활성화 구성으로 설치, Hybrid Role 에 `eks-auth:AssumeRoleForPodIdentity`, 노드 → `eks-auth` 엔드포인트 443 |
+| **EKS Pod Identity** | 각 노드 NodeConfig 에 `spec.hybrid.enableCredentialsFile: true` 설정 후 `nodeadm init`, `eks-pod-identity-agent` 애드온을 하이브리드 노드용 DaemonSet 활성화 구성으로 설치, Hybrid Role 에 `eks-auth:AssumeRoleForPodIdentity`, 노드 → `eks-auth` 엔드포인트 443 |
 | **IRSA** | Pod → STS 엔드포인트 443 연결만 있으면 동작 (OIDC 공급자 등록) |
 
 ```bash

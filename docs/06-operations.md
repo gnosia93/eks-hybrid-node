@@ -7,13 +7,14 @@
 | kube-proxy | ✅ | EKS 애드온 그대로 |
 | CoreDNS | ✅ | 클라우드/하이브리드 양쪽 배치 권장 |
 | Amazon VPC CNI | ❌ | 하이브리드 노드 자동 제외, Cilium/Calico 사용 |
-| EKS Pod Identity Agent | ✅ (구성 필요) | 하이브리드 DaemonSet 활성화 |
-| CloudWatch Observability (Container Insights) | ✅ | Hybrid Role 에 CloudWatch 권한 필요 |
+| EKS Pod Identity Agent | ✅ (구성 필요) | 하이브리드 DaemonSet 활성화 + NodeConfig `enableCredentialsFile: true` |
+| CloudWatch Observability (Container Insights) | ✅ | `RUN_WITH_IRSA` env 추가 필요, 노드 레벨 메트릭 미지원(IMDS 의존), 오퍼레이터 웹훅은 Pod CIDR 라우팅 필요 |
 | ADOT (OpenTelemetry) | ✅ | |
 | EKS Node Monitoring Agent | ✅ | 노드 헬스 이슈 탐지 |
 | AWS Load Balancer Controller | ✅ (클라우드 노드에서 실행 권장) | IP 타깃은 Pod CIDR 라우팅 필요 |
 | cert-manager, external-dns, metrics-server | ✅ | 웹훅/APIService 는 라우팅 조건 확인 |
-| EBS CSI / EFS CSI / FSx CSI | ❌ / 제한 | 온프레미스 스토리지 CSI 사용 |
+| EBS CSI / EFS CSI | ❌ | 온프레미스 스토리지 CSI 사용 |
+| FSx CSI | ✅ | v1.7.0-eksbuild.1 이상 |
 | Karpenter / Cluster Autoscaler | ❌ | 하이브리드 노드 자동 프로비저닝 없음 |
 | GPU | ✅ | NVIDIA 드라이버 + GPU Operator 또는 device plugin |
 
@@ -36,7 +37,7 @@ flowchart LR
 ```
 
 - **컨트롤 플레인 로그**를 활성화하세요 (`authenticator` 로그는 노드 인증 실패 분석에 필수)
-- 하이브리드 노드 메트릭/로그를 CloudWatch 로 보낼 경우 Hybrid Role 에 `CloudWatchAgentServerPolicy` 등 권한 추가
+- 하이브리드 노드 메트릭/로그를 CloudWatch 로 보낼 경우 AWS 문서 방식은 CloudWatch Observability 애드온에 `RUN_WITH_IRSA` 를 설정하고 **IRSA/Pod Identity 로 `CloudWatchAgentServerPolicy` 를 부여**하는 것입니다 (Hybrid Role 에 앱 권한을 붙이는 것은 지양)
 - 기존 사내 모니터링(Prometheus, Zabbix, ELK)을 계속 쓰는 것도 가능 – 이 경우 리전 전송 비용 없음
 - 콘솔: EKS 콘솔 → Compute 탭에서 하이브리드 노드 확인, Systems Manager → Fleet Manager 에서 `mi-` 인스턴스 확인
 

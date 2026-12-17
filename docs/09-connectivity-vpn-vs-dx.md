@@ -149,7 +149,7 @@ flowchart TD
 1. **AWS 측 허브는 TGW** – VPN → DX 전환, VPC 추가, 멀티 계정 확장 시 구조 변경이 최소
 2. **BGP 동적 라우팅** – 정적 라우트는 페일오버가 안 되고 운영 실수 위험
 3. **이중화는 경로 전체로** – 회선만이 아니라 라우터, ISP, DX 로케이션, 전원까지
-4. **MTU 는 가장 작은 경로 기준** – 페일오버 후 큰 패킷 블랙홀 방지, ICMP Fragmentation Needed 허용
+4. **MTU 는 가장 작은 경로 기준** – 페일오버 후 큰 패킷 블랙홀 방지. Site-to-Site VPN 은 **PMTUD 를 지원하지 않으므로**(최대 MTU 1446, MSS 1406) 라우터에서 **TCP MSS clamping** 을 적용하거나 Pod MTU 를 낮게 고정
 5. **회선 모니터링** – VPN `TunnelState`, DX `ConnectionState`/BGP 상태 CloudWatch 알람 + 노드 NotReady 알람 연계
 6. **트래픽 다이어트** – 사내 레지스트리 미러/ECR Pull Through Cache, 로그 필터링, 사이트 내 트래픽 로컬 처리
 7. **Game Day** – 주 회선 차단 → 페일오버 시간, 노드 상태, 워크로드 영향 측정 ([07. 체크리스트 T10/T11](07-onprem-checklist.md#5-go-live-검증-테스트))

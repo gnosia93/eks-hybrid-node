@@ -10,7 +10,7 @@
 |---|---|---|
 | 하이브리드 연결 | DX, Site-to-Site VPN, 3rd-party VPN, TGW·VGW, 이중화, 엣지 라우터↔AWS BGP | 네트워킹 SA + 고객 네트워크팀 |
 | CIDR 계획 | node·pod·service·VPC CIDR 비중첩 (RFC1918 또는 100.64.0.0/10) | 컨테이너 SA 초안 → 네트워크팀 확정 |
-| pod CIDR 라우팅 | Cilium BGP, static route, proxy ARP, 라우팅 안 함 중 선택 | 공동 (Cilium 설정은 플랫폼팀, 라우터 피어링·필터는 네트워크팀) |
+| pod CIDR 라우팅 | Cilium BGP, static route, Hybrid Nodes gateway(VXLAN), proxy ARP, 라우팅 안 함 중 선택 | 공동 (Cilium 설정은 플랫폼팀, 라우터 피어링·필터는 네트워크팀) |
 | 노드 간 통신 | Cilium VXLAN, health check | 컨테이너 SA |
 | 방화벽 | 방향·포트·출발지·목적지 매트릭스 | 컨테이너 SA 작성 → 보안팀 승인 |
 
@@ -29,6 +29,7 @@
 |---|---|---|
 | Cilium BGP (AWS 권장) | ASN·peer IP·타이머 합의, 라우터에서 pod CIDR 범위만 받도록 prefix 필터 | 노드가 늘고 줄 때 자동 반영. 서버와의 피어링 승인 필요 |
 | Static route | 노드별 pod CIDR를 라우터에 직접 등록 | 라우터 BGP 불필요. 노드를 추가·교체할 때마다 갱신해야 해서 소규모·고정 환경용 |
+| Hybrid Nodes gateway (VXLAN) | 없음. 노드 CIDR ↔ gateway 노드 사이 UDP 8472만 허용 | VPC에 gateway EC2 노드 2대(Active/Standby) 필요. EKS Cilium + VTEP 필요, 트래픽이 Active gateway 1대를 지나가며 터널은 암호화되지 않음 |
 | Proxy ARP | 없음 | 노드와 라우터가 같은 L2일 때만 가능. AWS의 Cilium 지원 기능 표에는 없음 |
 | pod CIDR 라우팅 안함 | 없음 | webhook과 metrics-server는 클라우드 노드에서 실행. 클라우드 pod ↔ 하이브리드 pod 직접 통신 불가. ALB·AMP도 하이브리드 pod에 직접 접근 불가 |
 

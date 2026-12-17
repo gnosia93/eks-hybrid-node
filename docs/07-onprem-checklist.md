@@ -46,7 +46,7 @@ flowchart LR
 
 | # | 항목 | 구분 | 비고 |
 |---|---|---|---|
-| 1-2-1 | 대역폭 **≥ 100 Mbps**, RTT **≤ 200 ms** (AWS 권장 최소치) | 필수 | 이미지 Pull·로그 전송량 고려해 상향 |
+| 1-2-1 | 대역폭 **≥ 100 Mbps**, RTT **≤ 200 ms** (AWS 권장치, 엄격한 필수 요건은 아님) | 권장 | 이미지 Pull·로그 전송량 고려해 상향 |
 | 1-2-2 | **이중화**: DX 2회선(다른 로케이션) 또는 DX + VPN 백업, VPN 은 터널 2개 모두 Up | 필수 | 단일 회선 = 클러스터 관리 단절 |
 | 1-2-3 | DX 사용 시 구간 암호화 필요 여부 (MACsec / DX 위 IPsec VPN) | 보안 | 규제 요건 확인 |
 | 1-2-4 | BGP 사용 시 ASN 계획, 광고/수신 프리픽스 필터, 경로 우선순위(DX > VPN) | 권장 | |
@@ -195,7 +195,7 @@ Environment="NO_PROXY=localhost,127.0.0.1,10.0.0.0/16,10.80.0.0/16,10.85.0.0/16,
 
 | # | 항목 | 구분 | 비고 |
 |---|---|---|---|
-| 3-1-1 | 최소 사양: **1 vCPU / 1 GiB 이상**(공식 최소) – 실무는 **4 vCPU / 8 GiB 이상** 권장 | 필수 | 시스템 DaemonSet(Cilium, kube-proxy, 모니터링) 오버헤드 |
+| 3-1-1 | 최소 사양: **1 vCPU / 1 GiB 이상**(공식 권장치, 엄격한 최소 요건은 없음) – 실무는 **4 vCPU / 8 GiB 이상** 권장 | 필수 | 시스템 DaemonSet(Cilium, kube-proxy, 모니터링) 오버헤드 |
 | 3-1-2 | 디스크: OS + containerd 이미지 영역(`/var/lib/containerd`) **최소 50 GiB**, SSD 권장, 별도 파티션 권장 | 권장 | 디스크 압박 시 이미지 GC/Pod 축출 |
 | 3-1-3 | x86_64 또는 ARM64 | 필수 | |
 | 3-1-4 | VM 템플릿 복제 시 **`/etc/machine-id`, hostname, MAC, product_uuid 고유** | 필수 | ⚠️ 복제 VM 의 machine-id 중복 → 식별 충돌 |
@@ -214,11 +214,11 @@ Environment="NO_PROXY=localhost,127.0.0.1,10.0.0.0/16,10.80.0.0/16,10.85.0.0/16,
 | 3-2-5 | 고유 hostname, 소문자 / DNS-1123 규칙 준수 | 필수 | `hostnamectl` |
 | 3-2-6 | 커널 모듈 `overlay`, `br_netfilter` 로드 | 필수 | `lsmod \| grep -E 'overlay\|br_netfilter'` |
 | 3-2-7 | sysctl `net.ipv4.ip_forward=1`, `net.bridge.bridge-nf-call-iptables=1` | 필수 | `sysctl net.ipv4.ip_forward` |
-| 3-2-8 | Cilium eBPF 요구 커널 버전 충족 (Cilium 문서 확인, 일반적으로 5.x 이상 권장) | 필수 | `uname -r` |
+| 3-2-8 | Cilium eBPF 요구 커널 버전 충족 (Cilium v1.18 은 5.10 이상 필수, RHEL 8.10 예외. Cilium 문서 확인) | 필수 | `uname -r` |
 | 3-2-9 | 호스트 방화벽(`firewalld`/`ufw`): 필요한 포트 개방 또는 CNI 와 충돌하지 않게 정책 수립 | 필수 | `firewall-cmd --list-all`, `ufw status` |
 | 3-2-10 | SELinux/AppArmor 정책 – Enforcing 유지 시 사전 검증 | 권장 | `getenforce` |
 | 3-2-11 | 기존 Docker / containerd / kubelet / 다른 K8s 배포판 잔재 **제거** | 필수 | `which docker kubelet` |
-| 3-2-12 | 기존 SSM Agent(예: Ubuntu snap 버전)가 있으면 충돌 확인 후 제거 | SSM 시 | `snap list \| grep ssm` |
+| 3-2-12 | nodeadm 이전에 **별도로 설치된** SSM Agent 가 있으면 충돌 확인 후 제거 (Ubuntu 에서는 nodeadm 이 snap 으로 SSM Agent 를 직접 설치하므로, nodeadm 이 설치한 것은 제거 대상 아님) | SSM 시 | `snap list \| grep ssm` |
 | 3-2-13 | `iptables` 백엔드 일관성 (nft vs legacy) | 주의 | `iptables --version` |
 | 3-2-14 | ulimit / `fs.inotify.max_user_instances` 등 커널 파라미터 상향 | 권장 | |
 | 3-2-15 | OS 하드닝(CIS) 적용 후에도 kubelet/containerd 동작 검증 | 권장 | |
@@ -255,7 +255,7 @@ echo "== HTTPS ==";     for h in eks.ap-northeast-2.amazonaws.com ssm.ap-northea
 
 | # | 항목 | 구분 |
 |---|---|---|
-| 4-1 | K8s 1.31 이상, 인증 모드 `API` 또는 `API_AND_CONFIG_MAP` | 필수 |
+| 4-1 | EKS 가 지원하는 K8s 버전(표준/연장 지원), 인증 모드 `API` 또는 `API_AND_CONFIG_MAP` | 필수 |
 | 4-2 | `remoteNetworkConfig` 의 Node/Pod CIDR 등록 | 필수 |
 | 4-3 | CNI(Cilium/Calico) **하이브리드 노드 전용 어피니티**, IPAM 풀 = Remote Pod CIDR | 필수 |
 | 4-4 | Cilium MTU / 터널 모드 / BGP 설정이 네트워크 설계와 일치 | 필수 |
