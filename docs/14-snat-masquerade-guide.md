@@ -108,6 +108,8 @@ Prometheus 는 **수집기가 대상을 찾아가는(Pull) 방식**입니다. Ku
 
 ### ① hostNetwork 프록시 / Ingress (가장 추천)
 
+> 아키텍처와 구성 방법은 [15장 – 온프렘 hostNetwork Ingress](15-onprem-hostnetwork-ingress.md) 에 자세히 정리했습니다.
+
 `hostNetwork: true` Pod 는 **Pod IP = 노드 IP** 이므로, 서비스 엔드포인트가 노드 IP 가 되어 클라우드에서 도달할 수 있습니다.
 
 ```

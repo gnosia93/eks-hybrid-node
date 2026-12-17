@@ -42,6 +42,7 @@
 | 12 | [Access Entry / Pod Identity / IRSA](docs/12-access-entry-pod-identity-irsa.md) | 클러스터 인증·인가, 노드 조인 권한, Pod → AWS 자격증명, 하이브리드 노드 고려사항 |
 | 13 | [CNI 의 역할과 종류](docs/13-cni-overview.md) | CNI 스펙·호출 흐름, CNI 의 역할, 라우팅 방식, 주요 CNI 비교, Hybrid Nodes 에서의 선택 |
 | 14 | [SNAT(Node-level Masquerade) 가이드](docs/14-snat-masquerade-guide.md) | SNAT 방식에서 되는 것/안 되는 것(웹훅, ClusterIP/DNS, Prometheus scrape), **우회 방법**(hostNetwork·EndpointSlice·NLB), SNAT vs BGP 판단 기준 |
+| 15 | [온프렘 hostNetwork Ingress](docs/15-onprem-hostnetwork-ingress.md) | Ingress 컨트롤러가 Pod IP 로 보내는 이유, 프록시형 Ingress 를 온프렘에 hostNetwork 로 배치하는 **아키텍처**, 구성·방화벽·주의사항 |
 
 📊 **발표자료**: [pptx/EKS-Hybrid-Nodes.pptx](pptx/EKS-Hybrid-Nodes.pptx) (생성: `cd pptx/build && npm install && npm run build`, 디자인·QA 가이드: `.claude/skills/pptx`)
 

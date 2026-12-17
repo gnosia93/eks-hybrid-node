@@ -28,6 +28,34 @@
   - 리전과의 연결이 끊기면 스케일이나 배포를 할 수 없습니다.
 - **경쟁 제품이 있습니다.** EKS Anywhere(완전 로컬), Outposts(AWS 하드웨어), Azure Arc, Google Distributed Cloud 같은 선택지와 비교됩니다.
 
+## 엔지니어링이 너무 많아 보인다는 점에 대해
+
+문서로 펼쳐 놓으면 엄청난 엔지니어링이 필요해 보입니다. 다만 **"한 번 정하면 끝나는 것"**과 **"계속 신경 써야 하는 것"**을 나눠 보면 체감이 꽤 달라집니다.
+
+**한 번 정하면 끝나는 것 (초기 설계)**
+- CIDR 계획: 노드·파드·서비스·VPC 대역이 서로 겹치지 않게 정하기
+- 회선: VPN 또는 DX, TGW
+- 방화벽 매트릭스
+- 라우팅 방식 선택: SNAT, BGP, Gateway 중 하나
+
+이 부분은 네트워크팀과 **몇 주짜리 협의 한 번**입니다. 이 레포의 요구사항 문서와 체크리스트가 그 협의를 줄여 주는 용도입니다.
+
+**계속 신경 써야 하는 것 (운영)**
+- **SNAT 방식이면** 우회 항목들입니다. 노드 IP, NodePort, 대상 그룹, CoreDNS 위치를 계속 챙겨야 합니다([14장](docs/14-snat-masquerade-guide.md)).
+- **BGP 방식이면** 운영 부담은 오히려 적습니다. 노드가 늘고 줄어도 경로가 자동으로 반영됩니다.
+
+**복잡함이 생기는 진짜 이유**
+
+하이브리드 노드 자체가 어렵다기보다는 **"클라우드와 온프렘을 하나의 네트워크처럼 쓰려는 것"이 원래 어려운 일**입니다. EKS Hybrid Nodes만의 문제가 아니라, OpenShift나 Rancher로 하이브리드를 구성해도 똑같이 부딪히는 문제입니다. 다만 AWS가 컨트롤 플레인을 가져가 주는 만큼 Kubernetes 운영 부담은 줄어듭니다.
+
+**엔지니어링을 줄이는 현실적인 순서**
+
+1. **PoC:** SNAT + VPN으로 시작합니다. 웹훅류는 EC2 노드에 둡니다. 라우터를 건드릴 필요가 없습니다.
+2. **클라우드 → 온프렘 호출이 생기면:** Ingress 하나를 hostNetwork로 띄웁니다. 우회는 이것 하나만 둡니다.
+3. **호출이 늘어나면:** 네트워크팀과 BGP 피어링을 한 번 협의합니다. 그 뒤로는 우회가 모두 사라집니다.
+
+즉 **처음부터 모든 걸 다 할 필요는 없습니다.** 필요해지는 시점에 한 단계씩 올리면 됩니다. 그리고 "결국 BGP 한 번 협의하는 게 제일 싸다"는 결론이 나오는 경우가 많습니다.
+
 ## 영업 관점 포인트
 
-결국 영업에서 가장 중요한 것은 **네트워크팀 설득을 얼마나 쉽게 해 주느냐**라고 봅니다. 그런 점에서 이 레포의 [network-requirements-specification.md](network-requirements-specification.md)나 [container-network-collaboration.md](container-network-collaboration.md) 같은 문서가 실제 판매에 꽤 도움이 될 것입니다.
+결국 영업에서 가장 중요한 것은 **네트워크팀 설득을 얼마나 쉽게 해 주느냐**라고 봅니다. 그런 점에서 이 레포의 [network-requirements-specification.md](network-requirements-specification.md)나 [container-network-collaboration.md](container-network-collaboration.md) 같은 문서가 실제 판매에 꽤 도움이 될 것입니다. 이 복잡함 자체가 영업에서 가장 큰 허들이기 때문에, 이런 정리 문서가 고객에게는 가장 큰 가치가 될 수 있습니다.
