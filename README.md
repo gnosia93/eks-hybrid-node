@@ -2,7 +2,7 @@
 
 온프레미스·엣지 서버를 **AWS 관리형 EKS 컨트롤 플레인**에 워커 노드로 붙이는 **EKS Hybrid Nodes**의 아키텍처 설명자료와 실습 워크샵입니다.
 
-![](https://github.com/gnosia93/eks-hybrid-node/blob/main/images/hybrid-network-1.jpg)
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/images/hybrid-network-2.jpg)
 
 > **그림 검토 메모** (Lab 09 에서 4가지 방식을 실제 AWS 에 구성해 측정한 결과 기준)
 > * **전체:** 그림의 결론(① 양방향·웹훅 OK, ② 게이트웨이 경유로 양방향·웹훅 OK, ③ 아웃바운드만 가능·Pod IP 인바운드 불가)은 실측과 일치합니다 → [Lab 09 결과 매트릭스](workshop/labs/09-routing-modes.md).
