@@ -44,7 +44,6 @@
 | 14 | (비권장·참고) [SNAT(Node-level Masquerade) 가이드](docs/14-snat-masquerade-guide.md) | SNAT 방식에서 되는 것/안 되는 것(웹훅, ClusterIP/DNS, Prometheus scrape), **우회 방법**(hostNetwork·EndpointSlice·NLB), SNAT vs BGP 판단 기준 |
 | 15 | (비권장·참고) [온프렘 hostNetwork Ingress](docs/15-onprem-hostnetwork-ingress.md) | Ingress 컨트롤러가 Pod IP 로 보내는 이유, 프록시형 Ingress 를 온프렘에 hostNetwork 로 배치하는 **아키텍처**, 구성·방화벽·주의사항 |
 
-📊 **발표자료**: [pptx/EKS-Hybrid-Nodes.pptx](pptx/EKS-Hybrid-Nodes.pptx) (생성: `cd pptx/build && npm install && npm run build`, 디자인·QA 가이드: `.claude/skills/pptx`)
 
 ## 🎓 Advanced (`docs/advanced/`)
 
@@ -74,12 +73,7 @@ AWS 계정 하나로 **가상 온프레미스(VPC) + Transit Gateway** 를 만�
 | 09 | (선택) Pod 네트워크 라우팅 4가지 방식 비교: BGP(FRRouting) · Static · VXLAN gateway · 라우팅 안 함 |
 | 08 | 정리 |
 
-## ⚠️ 참고
-
-- 내용은 작성 시점 기준이며, 지원 OS·K8s 버전·Cilium 버전·애드온 호환성은 변경될 수 있습니다. 실제 도입 전에는 [공식 문서](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html)를 확인하세요.
-- 워크샵은 EC2 를 하이브리드 노드로 사용합니다. 이것은 **학습용**이며 프로덕션 지원 구성이 아닙니다.
 
 ## 🔗 참고 자료
 
-- [Use your on-premises infrastructure in Amazon EKS clusters with Amazon EKS Hybrid Nodes (AWS Blog)](https://aws.amazon.com/ko/blogs/aws/use-your-on-premises-infrastructure-in-amazon-eks-clusters-with-amazon-eks-hybrid-nodes)
-- https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-overview.html
+- [Amazon EKS clusters with Amazon EKS Hybrid Nodes)](https://aws.amazon.com/ko/blogs/aws/use-your-on-premises-infrastructure-in-amazon-eks-clusters-with-amazon-eks-hybrid-nodes)
