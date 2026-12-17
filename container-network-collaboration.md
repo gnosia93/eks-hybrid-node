@@ -30,7 +30,7 @@
 | Cilium BGP (AWS 권장) | ASN·peer IP·타이머 합의, 라우터에서 pod CIDR 범위만 받도록 prefix 필터 | 노드가 늘고 줄 때 자동 반영. 서버와의 피어링 승인 필요 |
 | Static route | 노드별 pod CIDR를 라우터에 직접 등록 | 라우터 BGP 불필요. 노드를 추가·교체할 때마다 갱신해야 해서 소규모·고정 환경용 |
 | Proxy ARP | 없음 | 노드와 라우터가 같은 L2일 때만 가능. AWS의 Cilium 지원 기능 표에는 없음 |
-| 라우팅 안 함 | 없음 | webhook과 metrics-server는 클라우드 노드에서 실행. 클라우드 pod ↔ 하이브리드 pod 직접 통신 불가. ALB·AMP도 하이브리드 pod에 직접 접근 불가 |
+| pod CIDR 라우팅 안함 | 없음 | webhook과 metrics-server는 클라우드 노드에서 실행. 클라우드 pod ↔ 하이브리드 pod 직접 통신 불가. ALB·AMP도 하이브리드 pod에 직접 접근 불가 |
 
 PoC는 "라우팅 안 함"과 Site-to-Site VPN 조합으로 BGP 없이 시작할 수 있습니다. DX와 Cilium BGP는 운영으로 넘어갈 때 붙이면 첫 합의의 문턱이 낮아집니다.
 
