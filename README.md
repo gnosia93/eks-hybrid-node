@@ -5,7 +5,6 @@
 ![](https://github.com/gnosia93/eks-hybrid-node/blob/main/images/hybrid-network-2.jpg)
 
 > **그림 검토 메모** (Lab 09 에서 4가지 방식을 실제 AWS 에 구성해 측정한 결과 기준)
-> * **전체:** 그림의 결론(① 양방향·웹훅 OK, ② 게이트웨이 경유로 양방향·웹훅 OK, ③ 아웃바운드만 가능·Pod IP 인바운드 불가)은 실측과 일치합니다 → [Lab 09 결과 매트릭스](workshop/labs/09-routing-modes.md).
 > * **② Overlay Gateway — 빠진 구성 요소:** 게이트웨이(리더)가 **EKS VPC 라우트 테이블에 `Pod CIDR → 게이트웨이 노드 ENI` 경로를 자동으로 씁니다.** 그림에는 이 경로가 없어서 VPC Pod 가 어떻게 게이트웨이로 가는지 보이지 않습니다. "No Router Changes" 는 **온프레미스 라우터** 기준이고, AWS 쪽 라우트 테이블은 바뀝니다.
 > * **② Overlay Gateway — 터널 끝점:** VXLAN 바깥 헤더는 **게이트웨이 EC2 노드 IP** 입니다 (실측: `10.0.1.131 ↔ 10.80.1.106`, VNI 2). 그림의 "VPC Gateway Pod (10.0.2.99)" 는 노드 IP 를 쓰는 hostNetwork 파드로 읽어야 맞습니다.
 > * **② Overlay Gateway — 요구사항:** 게이트웨이 노드는 source/dest check 비활성화가 필요하고, Cilium 은 VTEP 을 지원하는 버전(1.18.8-1+, `vtep.enabled=true`, `l7Proxy=false`)이어야 합니다. 노드 2대는 Active/Standby HA 용입니다 (실측: 리더 교체 시 요청 1~2개 실패).
