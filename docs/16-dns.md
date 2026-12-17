@@ -159,12 +159,111 @@ corp.example.com:53 {
 
 ### Corefile 수정 방법
 
-- **EKS 애드온으로 관리**하는 경우: ConfigMap 을 직접 고치면 애드온 업데이트 때 덮어써질 수 있습니다. 애드온의 **configuration values** 로 넣으세요. 넣을 수 있는 키는 버전마다 다르므로 먼저 스키마를 확인합니다.
+CoreDNS 를 **누가 관리하느냐**에 따라 수정 방법이 다릅니다. 먼저 내 클러스터가 어느 쪽인지 확인하세요.
+
+```bash
+aws eks describe-addon --cluster-name my-cluster --addon-name coredns \
+  --query 'addon.addonVersion' --output text
+# 버전이 나오면           → EKS 애드온 (방법 A)
+# ResourceNotFoundException → Self-managed (방법 B)
+```
+
+| | A. EKS 애드온 | B. Self-managed |
+|---|---|---|
+| 언제 | 콘솔/CLI/Terraform 으로 `coredns` 애드온을 설치한 경우 | 클러스터를 API 로 만들고 애드온을 따로 설치하지 않은 경우(**하이브리드 클러스터의 기본값**) |
+| 설정 위치 | 애드온의 **configuration values** | `kube-system/coredns` ConfigMap |
+| ConfigMap 을 직접 고치면 | 다음 애드온 업데이트 때 **원래대로 덮어써질 수 있음** | 그대로 유지됨 |
+| 업그레이드 | `aws eks update-addon` | 매니페스트를 직접 갱신 |
+
+#### A. EKS 애드온: configuration values 로 넣기
+
+애드온 버전마다 넣을 수 있는 키가 다릅니다. 그래서 **① 버전 확인 → ② 그 버전의 키 확인 → ③ 적용** 순서로 진행합니다.
+
+```bash
+# ① 클러스터 K8s 버전에 맞는 애드온 버전
+aws eks describe-addon-versions --addon-name coredns --kubernetes-version 1.33 \
+  --query 'addons[0].addonVersions[0].addonVersion' --output text
+# → v1.13.2-eksbuild.84
+
+# ② 그 버전에서 설정 가능한 키 목록
+#    (스키마는 definitions.Coredns 아래에 키가 들어 있는 구조)
+aws eks describe-addon-configuration --addon-name coredns \
+  --addon-version v1.13.2-eksbuild.84 --query configurationSchema --output text \
+  | jq -c '.definitions.Coredns.properties | keys'
+```
+
+②의 실행 결과입니다(2026-12, ap-northeast-2, `v1.13.2-eksbuild.84`).
+
+```
+["affinity","annotationTopologyMode","autoScaling","computeType","corefile",
+ "nodeSelector","podAnnotations","podDisruptionBudget","podLabels","replicaCount",
+ "resources","tolerations","topologySpreadConstraints","trafficDistribution"]
+```
+
+이 장에서 쓰는 키는 다음과 같습니다.
+
+| 키 | 용도 | 주의 |
+|---|---|---|
+| `corefile` | 사내 도메인 forward 블록 추가 | Corefile **전체**를 넣는 키입니다. 추가할 블록만 넣으면 기본 블록(`.:53`)이 사라지므로 **기본 블록까지 함께** 넣어야 합니다 |
+| `trafficDistribution` | 아래 "배치" 절의 PreferClose | `kubectl patch` 대신 이 키로 넣으면 업데이트 때 유지됩니다 |
+| `affinity` / `replicaCount` | podAntiAffinity, 레플리카 수 | 같은 이유로 애드온 설정에 넣습니다 |
+
+③ 적용합니다. Corefile 을 JSON 문자열로 이스케이프하기 번거로우므로 YAML 파일로 작성하는 편이 쉽습니다.
+
+```yaml
+# coredns-values.yaml
+replicaCount: 3
+trafficDistribution: PreferClose
+corefile: |
+  .:53 {
+      errors
+      health {
+          lameduck 5s
+      }
+      ready
+      kubernetes cluster.local in-addr.arpa ip6.arpa {
+          pods insecure
+          fallthrough in-addr.arpa ip6.arpa
+      }
+      prometheus :9153
+      forward . /etc/resolv.conf
+      cache 30
+      loop
+      reload
+      loadbalance
+  }
+  corp.example.com:53 {
+      errors
+      cache 30
+      forward . 10.20.0.53 10.20.0.54
+  }
+```
+
+```bash
+aws eks update-addon --cluster-name my-cluster --addon-name coredns \
+  --configuration-values file://coredns-values.yaml
+
+# 반영 확인
+aws eks describe-addon --cluster-name my-cluster --addon-name coredns \
+  --query 'addon.[status,configurationValues]'
+kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}'
+```
+
+> 💡 기본 블록의 내용은 애드온 버전마다 조금씩 다를 수 있습니다. 위 예시를 그대로 붙이지 말고, **현재 ConfigMap 의 Corefile 을 복사한 뒤** 사내 블록만 덧붙이세요(`kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}'`).
+
+#### B. Self-managed: ConfigMap 직접 수정
+
+```bash
+kubectl -n kube-system edit configmap coredns
+# Corefile 끝에 corp.example.com:53 { ... } 블록 추가 후 저장
+```
+
+- Corefile 에 `reload` 플러그인이 있으므로 **CoreDNS 재시작 없이** 수십 초 안에 반영됩니다. 로그에 `Reloading complete` 가 찍히면 반영된 것입니다.
   ```bash
-  aws eks describe-addon-configuration --addon-name coredns \
-    --addon-version <version> --query configurationSchema --output text | jq .
+  kubectl -n kube-system logs -l k8s-app=kube-dns --tail=20 | grep -i reload
   ```
-- **Self-managed**(하이브리드 클러스터를 API 로 만들면 기본값이 self-managed) 인 경우: `kube-system/coredns` ConfigMap 을 직접 수정합니다. `reload` 플러그인이 있으므로 잠시 후 반영됩니다.
+- PreferClose 와 podAntiAffinity 도 `kubectl patch`/`edit` 로 직접 넣습니다(아래 "배치" 절).
+- 나중에 EKS 애드온으로 전환하면 직접 넣은 설정이 덮어써질 수 있습니다. 전환할 때 같은 내용을 configuration values 로 옮기세요.
 
 ### 배치: 양쪽에 최소 1개씩 + 가까운 쪽 우선
 
