@@ -1,4 +1,4 @@
-### 파드 네트워킹 ###
+## 파드 네트워킹 ##
 
 1. 파드 IP끼리 직접 통신할 때(Pod A IP -> Pod B IP): iptables 체인을 전혀 거치지 않고 AWS VPC CNI의 네이티브 L3 라우팅과 Nitro 하드웨어를 타므로 병목이 없습니다.
 
@@ -15,3 +15,5 @@
 ![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/image_785b51.jpg)
 
 ![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/image_e7252191.jpg)
+
+![](https://github.com/gnosia93/eks-hybrid-node/blob/main/pod-networking/image_485486ac.jpg)
